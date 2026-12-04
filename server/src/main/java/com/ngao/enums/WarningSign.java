@@ -1,0 +1,15 @@
+package com.ngao.enums;
+
+public enum WarningSign {
+
+    REQUESTED_CREDENTIALS,
+    REQUESTED_PAYMENT,
+    URGENT_LANGUAGE,
+    SUSPICIOUS_LINK,
+    IMPERSONATION,
+    TOO_GOOD_TO_BE_TRUE,
+    OFF_PLATFORM_PAYMENT,
+    PRESSURE_TO_ACT,
+    OTHER
+
+}
