@@ -1,78 +1,43 @@
-import {
-    useState
-} from "react";
-
+import { useState } from "react";
 
 import {
     Link,
     useNavigate
 } from "react-router-dom";
 
+import { useForm } from "react-hook-form";
 
-import {
-    useForm
-} from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
+import FormField from "../components/ui/FormField.jsx";
 
-import {
-    zodResolver
-} from "@hookform/resolvers/zod";
+import { registerSchema } from "../schemas/authSchemas.js";
 
-
-import FormField
-    from "../components/ui/FormField.jsx";
-
-
-import {
-    registerSchema
-} from "../schemas/authSchemas.js";
-
-
-import {
-    useAuth
-} from "../hooks/useAuth.js";
-
+import { useAuth } from "../hooks/useAuth.js";
 
 import "./Auth.css";
 
 
 function UserRegister() {
 
-    const navigate =
-        useNavigate();
+    const navigate = useNavigate();
+
+    const { registerAccount } = useAuth();
+
+    const [showPassword, setShowPassword] = useState(false);
+
+    const [message, setMessage] = useState("");
+
+    const [serverError, setServerError] = useState("");
 
 
-    const {
-        registerAccount
-    } = useAuth();
-
-
-
-    const [
-        showPassword,
-        setShowPassword
-    ] = useState(false);
-
-
-    const [
-        message,
-        setMessage
-    ] = useState("");
-
-
-    const [
-        serverError,
-        setServerError
-    ] = useState("");
-
-
+    /* =========================================
+       FORM CONFIGURATION
+    ========================================= */
 
     const {
-
         register,
-
         handleSubmit,
-
         reset,
 
         formState: {
@@ -82,21 +47,14 @@ function UserRegister() {
 
     } = useForm({
 
-        resolver:
-            zodResolver(
-                registerSchema
-            ),
+        resolver: zodResolver(registerSchema),
 
         defaultValues: {
 
             name: "",
-
             email: "",
-
             password: "",
-
             confirmPassword: "",
-
             agreement: false
 
         }
@@ -104,55 +62,40 @@ function UserRegister() {
     });
 
 
+    /* =========================================
+       REGISTRATION SUBMISSION
+    ========================================= */
 
-    async function onSubmit(
-        data
-    ) {
+    async function onSubmit(data) {
 
         setMessage("");
-
         setServerError("");
-
 
         const registrationData = {
 
-            name:
-                data.name,
+            name: data.name,
 
-            email:
-                data.email,
+            email: data.email,
 
-            password:
-                data.password
+            password: data.password
 
         };
 
-
         try {
 
-            await registerAccount(
-                registrationData
-            );
-
+            await registerAccount(registrationData);
 
             reset();
-
 
             setMessage(
                 "Account created successfully. Redirecting you to sign in..."
             );
 
+            setTimeout(() => {
 
-            setTimeout(
-                () => {
+                navigate("/login");
 
-                    navigate(
-                        "/login"
-                    );
-
-                },
-                1000
-            );
+            }, 1000);
 
         } catch (error) {
 
@@ -166,7 +109,6 @@ function UserRegister() {
     }
 
 
-
     return (
 
         <main className="auth-page">
@@ -176,26 +118,17 @@ function UserRegister() {
                 <div className="auth-layout">
 
 
-                    {/* =========================
-                        REGISTRATION FORM
-                    ========================= */}
+                    {/* REGISTRATION FORM */}
 
-                    <section
-                        className="
-                            auth-card
-                            animate-fade-up
-                        "
-                    >
+                    <section className="auth-card animate-fade-up">
 
                         <p className="eyebrow">
                             CREATE ACCOUNT
                         </p>
 
-
                         <h1>
                             Join Ngao
                         </h1>
-
 
                         <p className="auth-description">
 
@@ -206,7 +139,6 @@ function UserRegister() {
                         </p>
 
 
-
                         {/* SERVER ERROR */}
 
                         {serverError && (
@@ -215,16 +147,13 @@ function UserRegister() {
                                 className="auth-error"
                                 role="alert"
                             >
-
                                 {serverError}
-
                             </div>
 
                         )}
 
 
-
-                        {/* SUCCESS */}
+                        {/* SUCCESS MESSAGE */}
 
                         {message && (
 
@@ -232,21 +161,14 @@ function UserRegister() {
                                 className="auth-success"
                                 role="status"
                             >
-
                                 {message}
-
                             </div>
 
                         )}
 
 
-
                         <form
-                            onSubmit={
-                                handleSubmit(
-                                    onSubmit
-                                )
-                            }
+                            onSubmit={handleSubmit(onSubmit)}
                             noValidate
                         >
 
@@ -256,11 +178,7 @@ function UserRegister() {
                             <FormField
                                 label="Full Name"
                                 name="name"
-                                error={
-                                    errors
-                                        .name
-                                        ?.message
-                                }
+                                error={errors.name?.message}
                             >
 
                                 <input
@@ -273,25 +191,18 @@ function UserRegister() {
                                             ? "true"
                                             : "false"
                                     }
-                                    {...register(
-                                        "name"
-                                    )}
+                                    {...register("name")}
                                 />
 
                             </FormField>
 
 
-
-                            {/* EMAIL */}
+                            {/* EMAIL ADDRESS */}
 
                             <FormField
                                 label="Email Address"
                                 name="email"
-                                error={
-                                    errors
-                                        .email
-                                        ?.message
-                                }
+                                error={errors.email?.message}
                             >
 
                                 <input
@@ -304,13 +215,10 @@ function UserRegister() {
                                             ? "true"
                                             : "false"
                                     }
-                                    {...register(
-                                        "email"
-                                    )}
+                                    {...register("email")}
                                 />
 
                             </FormField>
-
 
 
                             {/* PASSWORD */}
@@ -318,11 +226,7 @@ function UserRegister() {
                             <FormField
                                 label="Password"
                                 name="password"
-                                error={
-                                    errors
-                                        .password
-                                        ?.message
-                                }
+                                error={errors.password?.message}
                             >
 
                                 <div className="password-wrapper">
@@ -341,23 +245,16 @@ function UserRegister() {
                                                 ? "true"
                                                 : "false"
                                         }
-                                        {...register(
-                                            "password"
-                                        )}
+                                        {...register("password")}
                                     />
-
 
                                     <button
                                         type="button"
                                         className="password-toggle"
-                                        onClick={
-                                            () =>
-                                                setShowPassword(
-                                                    (
-                                                        current
-                                                    ) =>
-                                                        !current
-                                                )
+                                        onClick={() =>
+                                            setShowPassword(
+                                                (current) => !current
+                                            )
                                         }
                                         aria-label={
                                             showPassword
@@ -379,38 +276,34 @@ function UserRegister() {
                             </FormField>
 
 
-
                             {/* PASSWORD GUIDANCE */}
 
                             <div className="password-rules">
 
                                 <p>
-                                    Your password should contain:
+                                    Your password should meet
+                                    these requirements:
                                 </p>
-
 
                                 <ul>
 
                                     <li>
-                                        At least 10 characters
+                                        At least 15 characters.
                                     </li>
 
                                     <li>
-                                        An uppercase letter
+                                        No more than 72 UTF-8 bytes
+                                        (some characters use multiple bytes).
                                     </li>
 
                                     <li>
-                                        A lowercase letter
-                                    </li>
-
-                                    <li>
-                                        At least one number
+                                        Use a unique password or
+                                        passphrase.
                                     </li>
 
                                 </ul>
 
                             </div>
-
 
 
                             {/* CONFIRM PASSWORD */}
@@ -419,9 +312,7 @@ function UserRegister() {
                                 label="Confirm Password"
                                 name="confirmPassword"
                                 error={
-                                    errors
-                                        .confirmPassword
-                                        ?.message
+                                    errors.confirmPassword?.message
                                 }
                             >
 
@@ -437,20 +328,16 @@ function UserRegister() {
                                         autoComplete="new-password"
                                         placeholder="Enter your password again"
                                         aria-invalid={
-                                            errors
-                                                .confirmPassword
+                                            errors.confirmPassword
                                                 ? "true"
                                                 : "false"
                                         }
-                                        {...register(
-                                            "confirmPassword"
-                                        )}
+                                        {...register("confirmPassword")}
                                     />
 
                                 </div>
 
                             </FormField>
-
 
 
                             {/* PROTOTYPE AGREEMENT */}
@@ -459,11 +346,8 @@ function UserRegister() {
 
                                 <input
                                     type="checkbox"
-                                    {...register(
-                                        "agreement"
-                                    )}
+                                    {...register("agreement")}
                                 />
-
 
                                 <span>
 
@@ -478,34 +362,24 @@ function UserRegister() {
                             </label>
 
 
-
                             {errors.agreement && (
 
                                 <p
                                     className="field-error"
                                     role="alert"
                                 >
-
-                                    {
-                                        errors
-                                            .agreement
-                                            .message
-                                    }
-
+                                    {errors.agreement.message}
                                 </p>
 
                             )}
 
 
-
-                            {/* SUBMIT */}
+                            {/* SUBMIT BUTTON */}
 
                             <button
                                 type="submit"
                                 className="auth-submit"
-                                disabled={
-                                    isSubmitting
-                                }
+                                disabled={isSubmitting}
                             >
 
                                 {
@@ -519,6 +393,7 @@ function UserRegister() {
                         </form>
 
 
+                        {/* LOGIN LINK */}
 
                         <p className="auth-switch">
 
@@ -526,9 +401,7 @@ function UserRegister() {
                             {" "}
 
                             <Link to="/login">
-
                                 Sign in
-
                             </Link>
 
                         </p>
@@ -536,10 +409,7 @@ function UserRegister() {
                     </section>
 
 
-
-                    {/* =========================
-                        SECURITY PANEL
-                    ========================= */}
+                    {/* ACCOUNT SECURITY PANEL */}
 
                     <aside className="auth-info">
 
@@ -547,11 +417,9 @@ function UserRegister() {
                             ACCOUNT SAFETY
                         </p>
 
-
                         <h2>
                             Protect your Ngao account.
                         </h2>
-
 
 
                         <div className="auth-info-item">
@@ -569,7 +437,6 @@ function UserRegister() {
                             </p>
 
                         </div>
-
 
 
                         <div className="auth-info-item">
@@ -590,7 +457,6 @@ function UserRegister() {
                         </div>
 
 
-
                         <div className="auth-info-item">
 
                             <h3>
@@ -608,7 +474,6 @@ function UserRegister() {
                         </div>
 
                     </aside>
-
 
                 </div>
 

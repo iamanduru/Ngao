@@ -1,38 +1,34 @@
 import "./StatusBadge.css";
 
+const statusLabels = {
+    SUBMITTED: "Submitted",
+    UNDER_REVIEW: "Under Review",
+    RESOLVED: "Resolved",
+    WITHDRAWN: "Withdrawn",
 
-function StatusBadge({
-    status
-}) {
+    // Temporary compatibility with the old analyst dashboard
+    Pending: "Pending",
+    Reviewed: "Reviewed",
+    Suspicious: "Suspicious"
+};
 
-    const allowedStatuses = [
-        "Pending",
-        "Reviewed",
-        "Suspicious"
-    ];
+function StatusBadge({ status }) {
 
+    const knownStatus = Object.hasOwn(statusLabels, status);
 
-    const safeStatus =
-        allowedStatuses.includes(status)
-            ? status
-            : "Pending";
+    const label = knownStatus
+        ? statusLabels[status]
+        : "Unknown";
 
+    const statusClass = knownStatus
+        ? status.toLowerCase().replaceAll("_", "-")
+        : "unknown";
 
     return (
-
-        <span
-            className={
-                `status-badge status-${safeStatus.toLowerCase()}`
-            }
-        >
-
-            {safeStatus}
-
+        <span className={`status-badge status-${statusClass}`}>
+            {label}
         </span>
-
     );
-
 }
-
 
 export default StatusBadge;

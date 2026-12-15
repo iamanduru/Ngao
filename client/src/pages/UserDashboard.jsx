@@ -9,156 +9,233 @@ import {
     useNavigate
 } from "react-router-dom";
 
-import {
-    useAuth
-} from "../hooks/useAuth.js";
+import { useAuth } from "../hooks/useAuth.js";
+
+import { apiRequest } from "../services/api.js";
+
+import StatusBadge from "../components/ui/StatusBadge.jsx";
+
+import ReportForm from "../components/reports/ReportForm.jsx";
+
+import { formatDate } from "../utils/formatDate.js";
 
 import {
-    apiRequest
-} from "../services/api.js";
+    reportDefaultValues,
+    scamCategories,
+    platforms,
+    impactTypes,
+    paymentMethods,
+    warningSigns
+} from "../schemas/reportSchema.js";
 
-import StatusBadge
-    from "../components/ui/StatusBadge.jsx";
-
-import {
-    formatDate
-} from "../utils/formatDate.js";
-
+import "./ReportScam.css";
 import "./UserDashboard.css";
 
 
+/* =========================================
+   REPORT STATUS OPTIONS
+========================================= */
+
+const reportStatuses = {
+    SUBMITTED: "Submitted",
+    UNDER_REVIEW: "Under Review",
+    RESOLVED: "Resolved",
+    WITHDRAWN: "Withdrawn"
+};
+
+
+const assessmentLabels = {
+    NOT_ASSESSED: "Not yet assessed",
+    SUSPICIOUS: "Suspicious",
+    NOT_SUSPICIOUS: "Not suspicious",
+    INCONCLUSIVE: "Inconclusive"
+};
+
+
+/* =========================================
+   STATUS EXPLANATIONS
+========================================= */
+
+function getStatusMessage(status) {
+
+    switch (status) {
+
+        case "SUBMITTED":
+            return "Awaiting review by a safety analyst. You can still edit or delete this report.";
+
+        case "UNDER_REVIEW":
+            return "A safety analyst is reviewing your report. Editing and deletion are no longer available.";
+
+        case "RESOLVED":
+            return "The review has been completed. You can view the assessment outcome below.";
+
+        case "WITHDRAWN":
+            return "This report has been withdrawn.";
+
+        default:
+            return "Status information is unavailable.";
+
+    }
+
+}
+
+
+/* =========================================
+   CONVERT API RESPONSE INTO FORM VALUES
+========================================= */
+
+function toFormValues(report) {
+
+    return {
+        ...reportDefaultValues,
+
+        title: report.title ?? "",
+        category: report.category ?? "",
+        platform: report.platform ?? "",
+        description: report.description ?? "",
+
+        incidentDate: report.incidentDate ?? "",
+
+        senderOrSource: report.senderOrSource ?? "",
+
+        suspiciousUrl: report.suspiciousUrl ?? "",
+
+        impactTypes: report.impactTypes ?? [],
+
+        amountLost:
+            report.amountLost != null
+                ? String(report.amountLost)
+                : "",
+
+        currency: report.currency ?? "",
+
+        paymentMethod: report.paymentMethod ?? "",
+
+        warningSigns: report.warningSigns ?? []
+    };
+
+}
+
+
+/* =========================================
+   REPORT RETRIEVAL
+========================================= */
+
+async function fetchMyReports() {
+
+    const data = await apiRequest("/reports/mine");
+
+    if (!Array.isArray(data)) {
+
+        throw new Error(
+            "The server returned an unexpected report response."
+        );
+
+    }
+
+    return data;
+
+}
+
+
+/* =========================================
+   REPORTER DASHBOARD
+========================================= */
+
 function UserDashboard() {
 
-    const navigate =
-        useNavigate();
+    const navigate = useNavigate();
+
+    const { user, logout } = useAuth();
+
+    const [reports, setReports] = useState(null);
+
+    const [filter, setFilter] = useState("ALL");
+
+    const [loadingReports, setLoadingReports] = useState(true);
+
+    const [refreshing, setRefreshing] = useState(false);
+
+    const [pageError, setPageError] = useState("");
+
+    const [pageMessage, setPageMessage] = useState("");
+
+    const [editingReport, setEditingReport] = useState(null);
+
+    const [editError, setEditError] = useState("");
+
+    const [busy, setBusy] = useState("");
 
 
-    const {
-        user,
-        logout
-    } = useAuth();
+    /* =====================================
+       INITIAL REPORT LOAD
+    ===================================== */
 
+    useEffect(() => {
 
-    const [
-        reports,
-        setReports
-    ] = useState([]);
+        let active = true;
 
+        async function loadReports() {
 
-    const [
-        filter,
-        setFilter
-    ] = useState("All");
+            try {
 
+                const data = await fetchMyReports();
 
-    const [
-        loadingReports,
-        setLoadingReports
-    ] = useState(true);
+                if (active) {
 
+                    setReports(data);
 
-    const [
-        refreshing,
-        setRefreshing
-    ] = useState(false);
+                }
 
+            } catch (error) {
 
-    const [
-        pageError,
-        setPageError
-    ] = useState("");
+                if (active) {
 
+                    setPageError(
+                        error.message ||
+                        "Unable to load your reports."
+                    );
 
-    /* =========================================
-       INITIAL LOAD
-    ========================================= */
+                }
 
-    useEffect(
-        () => {
+            } finally {
 
-            let active = true;
+                if (active) {
 
-
-            async function fetchReports() {
-
-                try {
-
-                    const data =
-                        await apiRequest(
-                            "/reports/mine"
-                        );
-
-
-                    if (active) {
-
-                        setReports(
-                            data.reports || []
-                        );
-
-                    }
-
-                } catch (error) {
-
-                    if (active) {
-
-                        setPageError(
-                            error.message ||
-                            "Unable to load your reports."
-                        );
-
-                    }
-
-                } finally {
-
-                    if (active) {
-
-                        setLoadingReports(
-                            false
-                        );
-
-                    }
+                    setLoadingReports(false);
 
                 }
 
             }
 
+        }
 
-            fetchReports();
+        loadReports();
 
+        return () => {
 
-            return () => {
+            active = false;
 
-                active = false;
+        };
 
-            };
-
-        },
-        []
-    );
+    }, []);
 
 
-    /* =========================================
+    /* =====================================
        MANUAL REFRESH
-    ========================================= */
+    ===================================== */
 
     async function refreshReports() {
 
         setRefreshing(true);
-
         setPageError("");
-
+        setPageMessage("");
 
         try {
 
-            const data =
-                await apiRequest(
-                    "/reports/mine"
-                );
+            const data = await fetchMyReports();
 
-
-            setReports(
-                data.reports || []
-            );
+            setReports(data);
 
         } catch (error) {
 
@@ -176,134 +253,285 @@ function UserDashboard() {
     }
 
 
-    /* =========================================
-       STATISTICS
-    ========================================= */
+    /* =====================================
+       DASHBOARD STATISTICS
+    ===================================== */
 
-    const statistics =
-        useMemo(
-            () => ({
+    const statistics = useMemo(() => {
 
-                total:
-                    reports.length,
+        const items = reports ?? [];
 
-                pending:
-                    reports.filter(
-                        (report) =>
-                            report.status ===
-                            "Pending"
-                    ).length,
+        return {
+            total: items.length,
 
-                reviewed:
-                    reports.filter(
-                        (report) =>
-                            report.status ===
-                            "Reviewed"
-                    ).length,
+            submitted: items.filter(
+                report => report.status === "SUBMITTED"
+            ).length,
 
-                suspicious:
-                    reports.filter(
-                        (report) =>
-                            report.status ===
-                            "Suspicious"
-                    ).length
+            underReview: items.filter(
+                report => report.status === "UNDER_REVIEW"
+            ).length,
 
-            }),
-            [reports]
+            resolved: items.filter(
+                report => report.status === "RESOLVED"
+            ).length
+        };
+
+    }, [reports]);
+
+
+    /* =====================================
+       FILTER REPORTS
+    ===================================== */
+
+    const visibleReports = useMemo(() => {
+
+        const items = reports ?? [];
+
+        if (filter === "ALL") {
+
+            return items;
+
+        }
+
+        return items.filter(
+            report => report.status === filter
         );
 
-
-    /* =========================================
-       FILTER REPORTS
-    ========================================= */
-
-    const visibleReports =
-        useMemo(
-            () => {
-
-                if (
-                    filter === "All"
-                ) {
-
-                    return reports;
-
-                }
+    }, [reports, filter]);
 
 
-                return reports.filter(
-                    (report) =>
-                        report.status ===
-                        filter
+    /* =====================================
+       OPEN EDIT FORM
+    ===================================== */
+
+    async function handleEdit(reportId) {
+
+        setBusy("opening");
+        setPageError("");
+        setPageMessage("");
+        setEditError("");
+
+        try {
+
+            const report = await apiRequest(
+                `/reports/${encodeURIComponent(reportId)}`
+            );
+
+            if (report.status !== "SUBMITTED") {
+
+                setPageError(
+                    "This report can no longer be edited because its status has changed."
                 );
 
-            },
-            [
-                reports,
-                filter
-            ]
-        );
+                setReports(current =>
+                    current?.map(item =>
+                        item.id === report.id
+                            ? report
+                            : item
+                    ) ?? []
+                );
 
+                return;
 
-    /* =========================================
-       STATUS MESSAGE
-    ========================================= */
+            }
 
-    function getStatusMessage(
-        status
-    ) {
+            setEditingReport(report);
 
-        switch (
-            status
-        ) {
+        } catch (error) {
 
-            case "Pending":
+            setPageError(
+                error.message ||
+                "Unable to open the report."
+            );
 
-                return "Awaiting review by a safety analyst.";
+        } finally {
 
-
-            case "Reviewed":
-
-                return "Review completed by a safety analyst.";
-
-
-            case "Suspicious":
-
-                return "Suspicious activity was identified within this Ngao prototype.";
-
-
-            default:
-
-                return "Status information is unavailable.";
+            setBusy("");
 
         }
 
     }
 
 
-    /* =========================================
+    /* =====================================
+       UPDATE REPORT
+    ===================================== */
+
+    async function handleUpdate(payload) {
+
+        if (!editingReport) {
+
+            return false;
+
+        }
+
+        setBusy("updating");
+        setEditError("");
+
+        try {
+
+            const updatedReport = await apiRequest(
+                `/reports/${encodeURIComponent(editingReport.id)}`,
+                {
+                    method: "PUT",
+                    body: payload
+                }
+            );
+
+            setReports(current =>
+                current?.map(report =>
+                    report.id === updatedReport.id
+                        ? updatedReport
+                        : report
+                ) ?? []
+            );
+
+            setEditingReport(null);
+
+            setPageMessage(
+                "Your report has been updated successfully."
+            );
+
+            return true;
+
+        } catch (error) {
+
+            if (error.status === 409) {
+
+                setEditError(
+                    "This report is no longer editable. Cancel editing and refresh your reports."
+                );
+
+            } else {
+
+                setEditError(
+                    error.message ||
+                    "Unable to update the report."
+                );
+
+            }
+
+            return false;
+
+        } finally {
+
+            setBusy("");
+
+        }
+
+    }
+
+
+    /* =====================================
+       DELETE REPORT
+    ===================================== */
+
+    async function handleDelete(report) {
+
+        if (report.status !== "SUBMITTED") {
+
+            return;
+
+        }
+
+        const confirmed = window.confirm(
+            `Delete "${report.title}"?\n\nThis action cannot be undone.`
+        );
+
+        if (!confirmed) {
+
+            return;
+
+        }
+
+        setBusy("deleting");
+        setPageError("");
+        setPageMessage("");
+
+        try {
+
+            await apiRequest(
+                `/reports/${encodeURIComponent(report.id)}`,
+                {
+                    method: "DELETE"
+                }
+            );
+
+            setReports(current =>
+                current?.filter(
+                    item => item.id !== report.id
+                ) ?? []
+            );
+
+            setPageMessage(
+                "Your report has been deleted successfully."
+            );
+
+        } catch (error) {
+
+            if (error.status === 409) {
+
+                setPageError(
+                    "This report can no longer be deleted because its status has changed. Refresh your reports."
+                );
+
+            } else {
+
+                setPageError(
+                    error.message ||
+                    "Unable to delete the report."
+                );
+
+            }
+
+        } finally {
+
+            setBusy("");
+
+        }
+
+    }
+
+
+    /* =====================================
        LOGOUT
-    ========================================= */
+    ===================================== */
 
     async function handleLogout() {
+
+        setBusy("logout");
+        setPageError("");
 
         try {
 
             await logout();
 
-            navigate(
-                "/login"
-            );
+            navigate("/login", {
+                replace: true
+            });
 
         } catch (error) {
 
-            console.error(
-                "Logout failed:",
-                error
+            setPageError(
+                error.message ||
+                "Unable to log out."
             );
+
+        } finally {
+
+            setBusy("");
 
         }
 
     }
+
+
+    const actionsDisabled =
+        Boolean(busy) ||
+        refreshing ||
+        loadingReports ||
+        Boolean(editingReport);
 
 
     return (
@@ -312,17 +540,9 @@ function UserDashboard() {
 
             <div className="container">
 
+                {/* DASHBOARD HEADER */}
 
-                {/* =========================
-                    HEADER
-                ========================= */}
-
-                <section
-                    className="
-                        user-dashboard-header
-                        animate-fade-up
-                    "
-                >
+                <section className="user-dashboard-header animate-fade-up">
 
                     <div>
 
@@ -330,22 +550,16 @@ function UserDashboard() {
                             MY NGAO
                         </p>
 
-
                         <h1>
-                            Welcome, {user.name}
+                            Welcome, {user?.name}
                         </h1>
 
-
                         <p>
-
-                            Track the reports you have
-                            submitted and review their
-                            current assessment status.
-
+                            Manage your submitted incidents
+                            and track investigation outcomes.
                         </p>
 
                     </div>
-
 
                     <div className="dashboard-header-actions">
 
@@ -353,22 +567,16 @@ function UserDashboard() {
                             to="/report"
                             className="btn btn-primary"
                         >
-
                             Report a Scam
-
                         </Link>
-
 
                         <button
                             type="button"
                             className="btn btn-outline"
-                            onClick={
-                                handleLogout
-                            }
+                            onClick={handleLogout}
+                            disabled={Boolean(busy)}
                         >
-
                             Logout
-
                         </button>
 
                     </div>
@@ -376,9 +584,7 @@ function UserDashboard() {
                 </section>
 
 
-                {/* =========================
-                    STATISTICS
-                ========================= */}
+                {/* REPORT STATISTICS */}
 
                 <section
                     className="user-stats"
@@ -387,51 +593,40 @@ function UserDashboard() {
 
                     <article className="user-stat-card">
 
-                        <span>
-                            Total Reports
-                        </span>
+                        <span>Total Reports</span>
 
                         <strong>
-                            {statistics.total}
+                            {reports ? statistics.total : "—"}
                         </strong>
 
                     </article>
 
-
                     <article className="user-stat-card">
 
-                        <span>
-                            Pending
-                        </span>
+                        <span>Submitted</span>
 
                         <strong>
-                            {statistics.pending}
+                            {reports ? statistics.submitted : "—"}
                         </strong>
 
                     </article>
 
-
                     <article className="user-stat-card">
 
-                        <span>
-                            Reviewed
-                        </span>
+                        <span>Under Review</span>
 
                         <strong>
-                            {statistics.reviewed}
+                            {reports ? statistics.underReview : "—"}
                         </strong>
 
                     </article>
 
-
                     <article className="user-stat-card">
 
-                        <span>
-                            Suspicious
-                        </span>
+                        <span>Resolved</span>
 
                         <strong>
-                            {statistics.suspicious}
+                            {reports ? statistics.resolved : "—"}
                         </strong>
 
                     </article>
@@ -439,9 +634,7 @@ function UserDashboard() {
                 </section>
 
 
-                {/* =========================
-                    REPORT SECTION
-                ========================= */}
+                {/* REPORT MANAGEMENT */}
 
                 <section className="user-report-section">
 
@@ -453,64 +646,49 @@ function UserDashboard() {
                                 REPORT HISTORY
                             </p>
 
-
-                            <h2>
-                                Your submitted reports
-                            </h2>
+                            <h2>Your submitted reports</h2>
 
                         </div>
-
 
                         <div className="user-report-controls">
 
                             <select
-                                value={
-                                    filter
-                                }
-                                onChange={
-                                    (event) =>
-                                        setFilter(
-                                            event.target.value
-                                        )
+                                value={filter}
+                                onChange={event =>
+                                    setFilter(event.target.value)
                                 }
                                 aria-label="Filter reports by status"
                             >
 
-                                <option value="All">
+                                <option value="ALL">
                                     All Reports
                                 </option>
 
-                                <option value="Pending">
-                                    Pending
-                                </option>
+                                {Object.entries(reportStatuses).map(
+                                    ([value, label]) => (
 
-                                <option value="Reviewed">
-                                    Reviewed
-                                </option>
+                                        <option
+                                            key={value}
+                                            value={value}
+                                        >
+                                            {label}
+                                        </option>
 
-                                <option value="Suspicious">
-                                    Suspicious
-                                </option>
+                                    )
+                                )}
 
                             </select>
-
 
                             <button
                                 type="button"
                                 className="btn btn-outline"
-                                onClick={
-                                    refreshReports
-                                }
-                                disabled={
-                                    refreshing
-                                }
+                                onClick={refreshReports}
+                                disabled={actionsDisabled}
                             >
 
-                                {
-                                    refreshing
-                                        ? "Refreshing..."
-                                        : "Refresh Status"
-                                }
+                                {refreshing
+                                    ? "Refreshing..."
+                                    : "Refresh Status"}
 
                             </button>
 
@@ -519,7 +697,7 @@ function UserDashboard() {
                     </div>
 
 
-                    {/* ERROR */}
+                    {/* ERROR MESSAGE */}
 
                     {pageError && (
 
@@ -527,9 +705,21 @@ function UserDashboard() {
                             className="dashboard-error"
                             role="alert"
                         >
-
                             {pageError}
+                        </div>
 
+                    )}
+
+
+                    {/* SUCCESS MESSAGE */}
+
+                    {pageMessage && (
+
+                        <div
+                            className="form-success"
+                            role="status"
+                        >
+                            {pageMessage}
                         </div>
 
                     )}
@@ -543,10 +733,52 @@ function UserDashboard() {
                             className="dashboard-loading"
                             role="status"
                         >
-
                             Loading your reports...
-
                         </p>
+
+                    )}
+
+
+                    {/* EDIT REPORT FORM */}
+
+                    {editingReport && (
+
+                        <section
+                            className="report-form-card"
+                            aria-label="Edit report"
+                        >
+
+                            <h2>Edit Report</h2>
+
+                            <p>
+                                Reference: {editingReport.id}
+                            </p>
+
+                            <ReportForm
+                                key={editingReport.id}
+                                initialValues={toFormValues(editingReport)}
+                                onSave={handleUpdate}
+                                submitLabel="Save Changes"
+                                submittingLabel="Saving changes..."
+                                resetOnSuccess={false}
+                                submitError={editError}
+                            />
+
+                            <button
+                                type="button"
+                                className="btn btn-outline"
+                                disabled={Boolean(busy)}
+                                onClick={() => {
+
+                                    setEditingReport(null);
+                                    setEditError("");
+
+                                }}
+                            >
+                                Cancel Editing
+                            </button>
+
+                        </section>
 
                     )}
 
@@ -554,323 +786,347 @@ function UserDashboard() {
                     {/* EMPTY STATE */}
 
                     {!loadingReports &&
-                        visibleReports.length ===
-                            0 && (
+                        reports !== null &&
+                        visibleReports.length === 0 && (
 
-                            <div className="user-empty-state">
+                        <div className="user-empty-state">
 
-                                <h3>
+                            <h3>
+                                {reports.length === 0
+                                    ? "You have not submitted a report yet."
+                                    : "No reports match this filter."}
+                            </h3>
 
-                                    {
-                                        reports.length === 0
-                                            ? "You have not submitted a report yet."
-                                            : "No reports match this filter."
-                                    }
+                            <p>
+                                {reports.length === 0
+                                    ? "Document suspicious digital activity through Ngao."
+                                    : "Choose another status to view your reports."}
+                            </p>
 
-                                </h3>
+                            {reports.length === 0 && (
 
+                                <Link
+                                    to="/report"
+                                    className="btn btn-primary"
+                                >
+                                    Submit Your First Report
+                                </Link>
 
-                                <p>
+                            )}
 
-                                    {
-                                        reports.length === 0
-                                            ? "If you receive a suspicious message, email, link or online offer, you can document it through Ngao."
-                                            : "Choose another status to view your other reports."
-                                    }
+                        </div>
 
-                                </p>
-
-
-                                {reports.length === 0 && (
-
-                                    <Link
-                                        to="/report"
-                                        className="btn btn-primary"
-                                    >
-
-                                        Submit Your First Report
-
-                                    </Link>
-
-                                )}
-
-                            </div>
-
-                        )}
+                    )}
 
 
-                    {/* =========================
-                        REPORT LIST
-                    ========================= */}
+                    {/* REPORT LIST */}
 
                     {!loadingReports &&
-                        visibleReports.length >
-                            0 && (
+                        visibleReports.length > 0 && (
 
-                            <div className="user-report-list">
+                        <div className="user-report-list">
 
-                                {visibleReports.map(
-                                    (report) => (
+                            {visibleReports.map(report => (
 
-                                        <article
-                                            className="user-report-card"
-                                            key={
-                                                report.id
-                                            }
-                                        >
+                                <article
+                                    className="user-report-card"
+                                    key={report.id}
+                                >
 
+                                    {/* REPORT HEADER */}
 
-                                            {/* TOP */}
+                                    <div className="user-report-card-top">
 
-                                            <div className="user-report-card-top">
+                                        <div>
 
-                                                <div>
+                                            <span className="report-id">
+                                                {report.id}
+                                            </span>
 
-                                                    <span className="report-id">
+                                            <h3>{report.title}</h3>
 
-                                                        {
-                                                            report.id
-                                                        }
+                                        </div>
 
-                                                    </span>
+                                        <StatusBadge
+                                            status={report.status}
+                                        />
 
+                                    </div>
 
-                                                    <h3>
 
-                                                        {
-                                                            report.title
-                                                        }
+                                    {/* REPORT METADATA */}
 
-                                                    </h3>
+                                    <div className="user-report-meta">
 
-                                                </div>
+                                        <span>
+                                            {scamCategories[report.category]
+                                                ?? report.category}
+                                        </span>
 
+                                        <span>
+                                            {platforms[report.platform]
+                                                ?? report.platform}
+                                        </span>
 
-                                                <StatusBadge
-                                                    status={
-                                                        report.status
-                                                    }
-                                                />
+                                        <span>
+                                            {formatDate(report.createdAt)}
+                                        </span>
 
-                                            </div>
+                                    </div>
 
 
-                                            {/* META */}
+                                    {/* DESCRIPTION */}
 
-                                            <div className="user-report-meta">
+                                    <p className="user-report-description">
+                                        {report.description}
+                                    </p>
 
-                                                <span>
-                                                    {
-                                                        report.category
-                                                    }
-                                                </span>
 
+                                    {/* INCIDENT DETAILS */}
 
-                                                <span>
-                                                    {
-                                                        report.platform
-                                                    }
-                                                </span>
+                                    <div className="user-report-evidence">
 
+                                        {report.incidentDate && (
 
-                                                <span>
+                                            <div>
 
-                                                    {
-                                                        formatDate(
-                                                            report.submittedAt
-                                                        )
-                                                    }
-
-                                                </span>
-
-                                            </div>
-
-
-                                            {/* DESCRIPTION */}
-
-                                            <p className="user-report-description">
-
-                                                {
-                                                    report.description
-                                                }
-
-                                            </p>
-
-
-                                            {/* EVIDENCE */}
-
-                                            {(report.sender ||
-                                                report.suspiciousLink) && (
-
-                                                <div className="user-report-evidence">
-
-
-                                                    {report.sender && (
-
-                                                        <div>
-
-                                                            <span>
-                                                                Sender / Source
-                                                            </span>
-
-
-                                                            <strong>
-                                                                {
-                                                                    report.sender
-                                                                }
-                                                            </strong>
-
-                                                        </div>
-
-                                                    )}
-
-
-                                                    {report.suspiciousLink && (
-
-                                                        <div>
-
-                                                            <span>
-                                                                Reported URL
-                                                            </span>
-
-
-                                                            <code>
-
-                                                                {
-                                                                    report.suspiciousLink
-                                                                }
-
-                                                            </code>
-
-                                                        </div>
-
-                                                    )}
-
-                                                </div>
-
-                                            )}
-
-
-                                            {/* WARNING SIGNS */}
-
-                                            {report.warningSigns
-                                                ?.length >
-                                                0 && (
-
-                                                <div className="user-warning-section">
-
-                                                    <span className="detail-section-label">
-
-                                                        Warning signs
-
-                                                    </span>
-
-
-                                                    <div className="warning-tags">
-
-                                                        {report.warningSigns.map(
-                                                            (
-                                                                sign
-                                                            ) => (
-
-                                                                <span
-                                                                    key={
-                                                                        sign
-                                                                    }
-                                                                >
-
-                                                                    {
-                                                                        sign
-                                                                    }
-
-                                                                </span>
-
-                                                            )
-                                                        )}
-
-                                                    </div>
-
-                                                </div>
-
-                                            )}
-
-
-                                            {/* STATUS EXPLANATION */}
-
-                                            <div className="user-report-status-note">
+                                                <span>Incident Date</span>
 
                                                 <strong>
-                                                    {
-                                                        report.status
-                                                    }
+                                                    {report.incidentDate}
                                                 </strong>
-
-
-                                                <p>
-
-                                                    {
-                                                        getStatusMessage(
-                                                            report.status
-                                                        )
-                                                    }
-
-                                                </p>
 
                                             </div>
 
+                                        )}
 
-                                            {/* REVIEW INFORMATION */}
+                                        {report.senderOrSource && (
 
-                                            {report.reviewedAt && (
+                                            <div>
 
-                                                <div className="user-review-info">
+                                                <span>Sender / Source</span>
 
-                                                    <span>
+                                                <strong>
+                                                    {report.senderOrSource}
+                                                </strong>
 
-                                                        Reviewed
-                                                        {" "}
-                                                        {
-                                                            formatDate(
-                                                                report.reviewedAt
-                                                            )
-                                                        }
+                                            </div>
+
+                                        )}
+
+                                        {report.suspiciousUrl && (
+
+                                            <div>
+
+                                                <span>Reported URL</span>
+
+                                                <code>
+                                                    {report.suspiciousUrl}
+                                                </code>
+
+                                            </div>
+
+                                        )}
+
+                                    </div>
+
+
+                                    {/* INCIDENT IMPACT */}
+
+                                    <div className="user-warning-section">
+
+                                        <span className="detail-section-label">
+                                            Incident Impact
+                                        </span>
+
+                                        <div className="warning-tags">
+
+                                            {(report.impactTypes ?? []).map(
+                                                impact => (
+
+                                                    <span key={impact}>
+
+                                                        {impactTypes[impact]
+                                                            ?? impact}
 
                                                     </span>
 
+                                                )
+                                            )}
 
-                                                    {report.reviewedBy && (
+                                        </div>
 
-                                                        <span>
+                                    </div>
 
-                                                            by
-                                                            {" "}
-                                                            {
-                                                                report.reviewedBy
-                                                            }
+
+                                    {/* FINANCIAL LOSS */}
+
+                                    {report.financialLossOccurred && (
+
+                                        <div className="user-report-evidence">
+
+                                            <div>
+
+                                                <span>Financial Loss</span>
+
+                                                <strong>
+                                                    {report.amountLost != null
+                                                        ? `${report.currency ?? ""} ${report.amountLost}`
+                                                        : "Amount unknown"}
+                                                </strong>
+
+                                            </div>
+
+                                            <div>
+
+                                                <span>Payment Method</span>
+
+                                                <strong>
+                                                    {paymentMethods[report.paymentMethod]
+                                                        ?? report.paymentMethod
+                                                        ?? "Not specified"}
+                                                </strong>
+
+                                            </div>
+
+                                        </div>
+
+                                    )}
+
+
+                                    {/* WARNING SIGNS */}
+
+                                    {report.warningSigns?.length > 0 && (
+
+                                        <div className="user-warning-section">
+
+                                            <span className="detail-section-label">
+                                                Warning Signs
+                                            </span>
+
+                                            <div className="warning-tags">
+
+                                                {report.warningSigns.map(
+                                                    sign => (
+
+                                                        <span key={sign}>
+
+                                                            {warningSigns[sign]
+                                                                ?? sign}
 
                                                         </span>
 
-                                                    )}
+                                                    )
+                                                )}
 
-                                                </div>
+                                            </div>
+
+                                        </div>
+
+                                    )}
+
+
+                                    {/* INVESTIGATION STATUS */}
+
+                                    <div className="user-report-status-note">
+
+                                        <strong>
+
+                                            {reportStatuses[report.status]
+                                                ?? "Unknown status"}
+
+                                        </strong>
+
+                                        <p>
+
+                                            {getStatusMessage(report.status)}
+
+                                        </p>
+
+                                        <p>
+
+                                            <strong>
+                                                Assessment:{" "}
+                                            </strong>
+
+                                            {assessmentLabels[report.assessmentOutcome]
+                                                ?? "Not available"}
+
+                                        </p>
+
+                                    </div>
+
+
+                                    {/* REVIEW INFORMATION */}
+
+                                    {report.reviewedAt && (
+
+                                        <div className="user-review-info">
+
+                                            <span>
+
+                                                Reviewed{" "}
+                                                {formatDate(report.reviewedAt)}
+
+                                            </span>
+
+                                            {report.reviewedBy && (
+
+                                                <span>
+                                                    by {report.reviewedBy}
+                                                </span>
 
                                             )}
 
-                                        </article>
+                                        </div>
 
-                                    )
-                                )}
+                                    )}
 
-                            </div>
 
-                        )}
+                                    {/* REPORT ACTIONS */}
+
+                                    {report.status === "SUBMITTED" && (
+
+                                        <div className="report-card-actions">
+
+                                            <button
+                                                type="button"
+                                                className="btn btn-outline"
+                                                disabled={actionsDisabled}
+                                                onClick={() =>
+                                                    handleEdit(report.id)
+                                                }
+                                            >
+                                                Edit Report
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="btn btn-danger"
+                                                disabled={actionsDisabled}
+                                                onClick={() =>
+                                                    handleDelete(report)
+                                                }
+                                            >
+                                                Delete Report
+                                            </button>
+
+                                        </div>
+
+                                    )}
+
+                                </article>
+
+                            ))}
+
+                        </div>
+
+                    )}
 
                 </section>
 
 
-                {/* =========================
-                    SAFETY NOTE
-                ========================= */}
+                {/* SAFETY REMINDER */}
 
                 <section className="user-safety-note">
 
@@ -880,61 +1136,44 @@ function UserDashboard() {
                             SAFETY REMINDER
                         </p>
 
-
                         <h2>
-                            Do not interact with suspicious content.
+                            Protect yourself from further harm.
                         </h2>
 
                     </div>
 
-
                     <p>
-
-                        Avoid replying, sending money,
-                        sharing credentials or opening
-                        unknown links while a report is
-                        being reviewed.
-
+                        Avoid replying to suspicious messages,
+                        sending money, sharing credentials
+                        or opening unfamiliar links.
+                        Ngao assessments do not replace
+                        official cybercrime investigations.
                     </p>
 
                 </section>
 
 
-                {/* =========================
-                    ACCOUNT
-                ========================= */}
+                {/* ACCOUNT INFORMATION */}
 
                 <section className="user-account-strip">
 
                     <div>
 
-                        <span>
-                            Signed in as
-                        </span>
+                        <span>Signed in as</span>
 
-
-                        <strong>
-                            {user.email}
-                        </strong>
+                        <strong>{user?.email}</strong>
 
                     </div>
 
-
                     <div>
 
-                        <span>
-                            Account Type
-                        </span>
+                        <span>Account Type</span>
 
-
-                        <strong>
-                            Reporter
-                        </strong>
+                        <strong>Reporter</strong>
 
                     </div>
 
                 </section>
-
 
             </div>
 
@@ -943,6 +1182,5 @@ function UserDashboard() {
     );
 
 }
-
 
 export default UserDashboard;

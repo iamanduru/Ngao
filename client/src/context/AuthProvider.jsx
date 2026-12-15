@@ -4,263 +4,223 @@ import {
     useState
 } from "react";
 
-
-import AuthContext
-    from "./AuthContext.js";
-
+import AuthContext from "./AuthContext.js";
 
 import {
     apiRequest
 } from "../services/api.js";
 
 
-function AuthProvider({
-    children
-}) {
+function AuthProvider({ children }) {
 
-    const [
-        user,
-        setUser
-    ] = useState(null);
+    const [user, setUser] = useState(null);
+
+    const [loading, setLoading] = useState(true);
 
 
-    const [
-        loading,
-        setLoading
-    ] = useState(true);
+    /* INITIAL SESSION CHECK */
 
+    useEffect(() => {
 
+        let active = true;
 
-    /* =========================================
-       INITIAL SESSION CHECK
-    ========================================= */
+        async function checkSession() {
 
-    useEffect(
-        () => {
+            try {
 
-            let active = true;
+                const account = await apiRequest(
+                    "/auth/me"
+                );
 
+                if (active) {
 
-            async function checkSession() {
+                    setUser(account);
 
-                try {
+                }
 
-                    const data =
-                        await apiRequest(
-                            "/auth/me"
-                        );
+            } catch (error) {
 
+                if (error.status !== 401) {
 
-                    if (active) {
+                    console.error(
+                        "Unable to check session:",
+                        error.message
+                    );
 
-                        setUser(
-                            data.user
-                        );
+                }
 
-                    }
+                if (active) {
 
-                } catch (error) {
+                    setUser(null);
 
-                    if (
-                        error.status !== 401
-                    ) {
+                }
 
-                        console.error(
-                            "Unable to check session:",
-                            error
-                        );
+            } finally {
 
-                    }
+                if (active) {
 
-
-                    if (active) {
-
-                        setUser(null);
-
-                    }
-
-                } finally {
-
-                    if (active) {
-
-                        setLoading(false);
-
-                    }
+                    setLoading(false);
 
                 }
 
             }
 
+        }
 
-            checkSession();
+        checkSession();
+
+        return () => {
+
+            active = false;
+
+        };
+
+    }, []);
 
 
-            return () => {
+    /* 
+       REFRESH AUTHENTICATED ACCOUNT
+     */
 
-                active = false;
+    const refreshUser = useCallback(async () => {
 
-            };
+        try {
+
+            const account = await apiRequest(
+                "/auth/me"
+            );
+
+            setUser(account);
+
+            return account;
+
+        } catch (error) {
+
+            setUser(null);
+
+            throw error;
+
+        }
+
+    }, []);
+
+
+    /* =========================================
+       REPORTER REGISTRATION
+    ========================================= */
+
+    const registerAccount = useCallback(
+        async (registrationData) => {
+
+            const {
+                name,
+                email,
+                password
+            } = registrationData;
+
+            return await apiRequest(
+                "/auth/register",
+                {
+                    method: "POST",
+
+                    body: {
+                        name,
+                        email,
+                        password
+                    }
+                }
+            );
 
         },
         []
     );
 
 
-
-    /* =========================================
-       REFRESH USER MANUALLY
-    ========================================= */
-
-    const refreshUser =
-        useCallback(
-            async () => {
-
-                try {
-
-                    const data =
-                        await apiRequest(
-                            "/auth/me"
-                        );
-
-
-                    setUser(
-                        data.user
-                    );
-
-
-                    return data.user;
-
-                } catch (error) {
-
-                    setUser(null);
-
-
-                    throw error;
-
-                }
-
-            },
-            []
-        );
-
-
-
-    /* =========================================
-       REGISTER
-    ========================================= */
-
-    const registerAccount =
-        useCallback(
-            async (
-                registrationData
-            ) => {
-
-                return apiRequest(
-                    "/auth/register",
-                    {
-
-                        method:
-                            "POST",
-
-                        body:
-                            registrationData
-
-                    }
-                );
-
-            },
-            []
-        );
-
-
-
     /* =========================================
        LOGIN
     ========================================= */
 
-    const loginAccount =
-        useCallback(
-            async (
-                credentials
-            ) => {
+    const loginAccount = useCallback(
+        async (credentials) => {
 
-                const data =
-                    await apiRequest(
-                        "/auth/login",
-                        {
+            const {
+                email,
+                password
+            } = credentials;
 
-                            method:
-                                "POST",
+            await apiRequest(
+                "/auth/login",
+                {
+                    method: "POST",
 
-                            body:
-                                credentials
+                    body: {
+                        email,
+                        password
+                    }
+                }
+            );
 
-                        }
-                    );
+            // Spring Security establishes the session.
+            // Retrieve the authenticated account separately.
 
+            return await refreshUser();
 
-                setUser(
-                    data.user
-                );
-
-
-                return data.user;
-
-            },
-            []
-        );
-
+        },
+        [refreshUser]
+    );
 
 
     /* =========================================
        LOGOUT
     ========================================= */
 
-    const logout =
-        useCallback(
-            async () => {
+    const logout = useCallback(async () => {
 
-                try {
+        try {
 
-                    await apiRequest(
-                        "/auth/logout",
-                        {
-
-                            method:
-                                "POST"
-
-                        }
-                    );
-
-                } finally {
-
-                    setUser(null);
-
+            await apiRequest(
+                "/auth/logout",
+                {
+                    method: "POST"
                 }
+            );
 
-            },
-            []
-        );
+            setUser(null);
+
+        } catch (error) {
+
+            if (error.status === 401) {
+
+                setUser(null);
+
+                return;
+
+            }
+
+            // Do not claim logout succeeded if
+            // the server could not end the session.
+
+            throw error;
+
+        }
+
+    }, []);
 
 
+    /* =========================================
+       AUTHENTICATION CONTEXT
+    ========================================= */
 
     return (
 
         <AuthContext.Provider
             value={{
-
                 user,
-
                 loading,
-
                 registerAccount,
-
                 loginAccount,
-
                 logout,
-
                 refreshUser
-
             }}
         >
 

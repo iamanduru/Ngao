@@ -1,154 +1,88 @@
-import {
-    useState
-} from "react";
-
-
-import {
-    Link
-} from "react-router-dom";
-
-
-import {
-    useForm
-} from "react-hook-form";
-
-
-import {
-    zodResolver
-} from "@hookform/resolvers/zod";
-
-
-import FormField
-    from "../components/ui/FormField.jsx";
-
-
-import {
-    contactSchema
-} from "../schemas/contactSchema.js";
-
-
-import {
-    apiRequest
-} from "../services/api.js";
-
+import { Link } from "react-router-dom";
 
 import "./Contact.css";
 
 
-function Contact() {
+/* =========================================
+   FREQUENTLY ASKED QUESTIONS
+========================================= */
 
-    const [
-        serverError,
-        setServerError
-    ] = useState("");
+const helpTopics = [
 
+    {
+        question: "What is Ngao?",
 
-    const [
-        successMessage,
-        setSuccessMessage
-    ] = useState("");
+        answer:
+            "Ngao is an academic digital safety platform that allows users to document suspected scams, phishing attempts and suspicious digital activity for preliminary assessment."
+    },
 
+    {
+        question: "What types of incidents can I report?",
 
-    const [
-        reference,
-        setReference
-    ] = useState("");
+        answer:
+            "You can report phishing, fake job offers, impersonation, payment scams, investment scams, fraudulent online stores, account takeover attempts and other suspicious digital interactions."
+    },
 
+    {
+        question: "Do I need to lose money before submitting a report?",
 
-    const {
+        answer:
+            "No. You can report suspicious activity even when no financial loss or confirmed harm has occurred."
+    },
 
-        register,
+    {
+        question: "Can I edit or delete my report?",
 
-        handleSubmit,
+        answer:
+            "Yes. Reports can be edited or deleted while their status is Submitted. Once an analyst begins reviewing a report, editing and deletion are no longer available."
+    },
 
-        reset,
+    {
+        question: "How do I track my report?",
 
-        watch,
+        answer:
+            "Sign in to your reporter account and open My Dashboard. You can view your submitted reports, investigation statuses and assessment outcomes."
+    },
 
-        formState: {
-            errors,
-            isSubmitting
-        }
+    {
+        question: "What do the investigation statuses mean?",
 
-    } = useForm({
+        answer:
+            "Submitted means the report is awaiting review. Under Review means the assessment process has started. Resolved means an analyst has completed the assessment."
+    },
 
-        resolver:
-            zodResolver(
-                contactSchema
-            ),
+    {
+        question: "Does a suspicious assessment confirm criminal activity?",
 
-        defaultValues: {
+        answer:
+            "No. Ngao provides preliminary assessments based on available information. These assessments do not constitute official findings of fraud or criminal activity."
+    },
 
-            name: "",
+    {
+        question: "Can I register as an analyst?",
 
-            email: "",
+        answer:
+            "No. Analyst accounts are restricted and provisioned by an authorised system administrator."
+    },
 
-            subject: "",
+    {
+        question: "Can I recover a forgotten password?",
 
-            message: ""
+        answer:
+            "Automated password recovery is not currently available in this academic prototype."
+    },
 
-        }
+    {
+        question: "What information should I avoid sharing?",
 
-    });
-
-
-    const message =
-        watch("message") || "";
-
-
-
-    async function onSubmit(
-        data
-    ) {
-
-        setServerError("");
-
-        setSuccessMessage("");
-
-        setReference("");
-
-
-        try {
-
-            const result =
-                await apiRequest(
-                    "/support",
-                    {
-
-                        method:
-                            "POST",
-
-                        body:
-                            data
-
-                    }
-                );
-
-
-            setSuccessMessage(
-                result.message
-            );
-
-
-            setReference(
-                result.reference
-            );
-
-
-            reset();
-
-        } catch (error) {
-
-            setServerError(
-                error.message ||
-                "Unable to send your message."
-            );
-
-        }
-
+        answer:
+            "Never submit passwords, PINs, one-time passwords, security codes, private keys, complete payment card details or unnecessary personal information."
     }
 
+];
 
+
+function Contact() {
 
     return (
 
@@ -157,286 +91,117 @@ function Contact() {
             <div className="container">
 
 
-                <section
-                    className="
-                        contact-intro
-                        animate-fade-up
-                    "
-                >
+                {/* =================================
+                    PAGE INTRODUCTION
+                ================================= */}
+
+                <section className="contact-intro animate-fade-up">
 
                     <p className="eyebrow">
-                        CONTACT & HELP
+                        HELP & SAFETY CENTRE
                     </p>
-
 
                     <h1>
                         How can we help?
                     </h1>
 
-
                     <p>
 
-                        Use this form for questions about
-                        Ngao, account access or general
-                        support.
+                        Find guidance on reporting suspicious
+                        digital activity, managing your account
+                        and understanding investigation outcomes.
 
                     </p>
 
                 </section>
 
 
-
                 <section className="contact-layout">
 
 
-                    {/* FORM */}
+                    {/* =================================
+                        FREQUENTLY ASKED QUESTIONS
+                    ================================= */}
 
-                    <div className="contact-card">
+                    <section
+                        className="contact-card"
+                        aria-labelledby="faq-heading"
+                    >
 
-                        {serverError && (
+                        <h2 id="faq-heading">
 
-                            <div
-                                className="auth-error"
-                                role="alert"
-                            >
+                            Frequently asked questions
 
-                                {serverError}
-
-                            </div>
-
-                        )}
-
-
-                        {successMessage && (
-
-                            <div
-                                className="form-success"
-                                role="status"
-                            >
-
-                                <strong>
-                                    {successMessage}
-                                </strong>
-
-
-                                {reference && (
-
-                                    <span className="report-reference">
-
-                                        Reference:
-                                        {" "}
-                                        {reference}
-
-                                    </span>
-
-                                )}
-
-                            </div>
-
-                        )}
-
-
-                        <form
-                            onSubmit={
-                                handleSubmit(
-                                    onSubmit
-                                )
-                            }
-                            noValidate
-                        >
-
-
-                            <FormField
-                                label="Name"
-                                name="name"
-                                error={
-                                    errors
-                                        .name
-                                        ?.message
-                                }
-                            >
-
-                                <input
-                                    id="name"
-                                    type="text"
-                                    autoComplete="name"
-                                    placeholder="Your name"
-                                    aria-invalid={
-                                        errors.name
-                                            ? "true"
-                                            : "false"
-                                    }
-                                    {...register(
-                                        "name"
-                                    )}
-                                />
-
-                            </FormField>
-
-
-
-                            <FormField
-                                label="Email Address"
-                                name="email"
-                                error={
-                                    errors
-                                        .email
-                                        ?.message
-                                }
-                            >
-
-                                <input
-                                    id="email"
-                                    type="email"
-                                    autoComplete="email"
-                                    placeholder="you@example.com"
-                                    aria-invalid={
-                                        errors.email
-                                            ? "true"
-                                            : "false"
-                                    }
-                                    {...register(
-                                        "email"
-                                    )}
-                                />
-
-                            </FormField>
-
-
-
-                            <FormField
-                                label="Subject"
-                                name="subject"
-                                error={
-                                    errors
-                                        .subject
-                                        ?.message
-                                }
-                            >
-
-                                <select
-                                    id="subject"
-                                    aria-invalid={
-                                        errors.subject
-                                            ? "true"
-                                            : "false"
-                                    }
-                                    {...register(
-                                        "subject"
-                                    )}
-                                >
-
-                                    <option value="">
-                                        Select a subject
-                                    </option>
-
-                                    <option value="General Question">
-                                        General Question
-                                    </option>
-
-                                    <option value="Technical Support">
-                                        Technical Support
-                                    </option>
-
-                                    <option value="Account Access">
-                                        Account Access
-                                    </option>
-
-                                    <option value="Safety Guidance">
-                                        Safety Guidance
-                                    </option>
-
-                                    <option value="Other">
-                                        Other
-                                    </option>
-
-                                </select>
-
-                            </FormField>
-
-
-
-                            <FormField
-                                label="Message"
-                                name="message"
-                                error={
-                                    errors
-                                        .message
-                                        ?.message
-                                }
-                                helpText="Do not include passwords, PINs, OTPs or other security credentials."
-                            >
-
-                                <textarea
-                                    id="message"
-                                    maxLength="1000"
-                                    placeholder="Tell us how we can help..."
-                                    aria-invalid={
-                                        errors.message
-                                            ? "true"
-                                            : "false"
-                                    }
-                                    {...register(
-                                        "message"
-                                    )}
-                                />
-
-                            </FormField>
-
-
-                            <div className="character-count">
-
-                                {message.length}
-                                /1000
-
-                            </div>
-
-
-
-                            <button
-                                type="submit"
-                                className="auth-submit"
-                                disabled={
-                                    isSubmitting
-                                }
-                            >
-
-                                {
-                                    isSubmitting
-                                        ? "Sending..."
-                                        : "Send Message"
-                                }
-
-                            </button>
-
-                        </form>
-
-                    </div>
-
-
-
-                    {/* HELP PANEL */}
-
-                    <aside className="contact-help-panel">
-
-                        <p className="eyebrow">
-                            NEED TO REPORT A SCAM?
-                        </p>
-
-
-                        <h2>
-                            Use the reporting portal instead.
                         </h2>
 
 
                         <p>
 
-                            This contact form is intended
-                            for questions and support.
-                            Suspicious digital activity
-                            should be submitted through
-                            Ngao's dedicated reporting
-                            workflow.
+                            Learn how to use Ngao safely
+                            and understand its current capabilities.
+
+                        </p>
+
+
+                        <div className="help-topics">
+
+                            {helpTopics.map(
+                                ({ question, answer }) => (
+
+                                    <details
+                                        className="help-topic"
+                                        key={question}
+                                    >
+
+                                        <summary>
+
+                                            {question}
+
+                                        </summary>
+
+
+                                        <p>
+
+                                            {answer}
+
+                                        </p>
+
+                                    </details>
+
+                                )
+                            )}
+
+                        </div>
+
+                    </section>
+
+
+                    {/* =================================
+                        SAFETY GUIDANCE
+                    ================================= */}
+
+                    <aside className="contact-help-panel">
+
+                        <p className="eyebrow">
+
+                            NEED TO REPORT A SCAM?
+
+                        </p>
+
+
+                        <h2>
+
+                            Use the reporting portal.
+
+                        </h2>
+
+
+                        <p>
+
+                            Document suspected scams, phishing
+                            attempts and suspicious digital
+                            interactions through Ngao's
+                            dedicated reporting workflow.
 
                         </p>
 
@@ -451,19 +216,106 @@ function Contact() {
                         </Link>
 
 
+                        {/* REPORTER PORTAL */}
+
                         <div className="contact-safety-note">
 
                             <strong>
-                                Remember
-                            </strong>
 
+                                Already submitted a report?
+
+                            </strong>
 
                             <p>
 
-                                Never send passwords,
-                                PINs, OTPs or security
-                                codes through a support
-                                request.
+                                Sign in to your reporter account
+                                to view your reports and track
+                                assessment outcomes.
+
+                            </p>
+
+                            <Link to="/dashboard">
+
+                                Open My Dashboard
+
+                            </Link>
+
+                        </div>
+
+
+                        {/* IMMEDIATE SAFETY */}
+
+                        <div className="contact-safety-note">
+
+                            <strong>
+
+                                Experienced financial loss?
+
+                            </strong>
+
+                            <p>
+
+                                Contact your bank or payment
+                                service provider through its
+                                official support channels
+                                as soon as possible.
+
+                            </p>
+
+                            <p>
+
+                                Where appropriate, report
+                                the incident to your local
+                                law enforcement or official
+                                cybercrime reporting authority.
+
+                            </p>
+
+                        </div>
+
+
+                        {/* PRIVACY GUIDANCE */}
+
+                        <div className="contact-safety-note">
+
+                            <strong>
+
+                                Protect your information
+
+                            </strong>
+
+                            <p>
+
+                                Never share passwords,
+                                PINs, OTPs or security codes.
+
+                                Avoid opening suspicious
+                                links or interacting further
+                                with suspected scammers.
+
+                            </p>
+
+                        </div>
+
+
+                        {/* SERVICE LIMITATIONS */}
+
+                        <div className="contact-safety-note">
+
+                            <strong>
+
+                                About this prototype
+
+                            </strong>
+
+                            <p>
+
+                                Ngao is an academic software
+                                engineering project.
+
+                                Live customer support and
+                                emergency response services
+                                are not currently available.
 
                             </p>
 
@@ -471,9 +323,7 @@ function Contact() {
 
                     </aside>
 
-
                 </section>
-
 
             </div>
 

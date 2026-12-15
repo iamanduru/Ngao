@@ -1,7 +1,52 @@
 import { z } from "zod";
 
 
-/* User Registration*/
+// Shared email validation
+
+const emailSchema = z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(
+        150,
+        "Email cannot exceed 150 characters."
+    )
+    .email(
+        "Enter a valid email address."
+    );
+
+
+// Registration password validation
+// Matches Spring Boot RegisterRequest rules
+
+const registrationPasswordSchema = z
+    .string()
+    .min(
+        15,
+        "Password must contain at least 15 characters."
+    )
+    .max(
+        72,
+        "Password cannot exceed 72 characters."
+    )
+    .refine(
+        (password) => password.trim().length > 0,
+        {
+            message: "Password cannot be blank."
+        }
+    )
+    .refine(
+        (password) =>
+            new TextEncoder().encode(password).length <= 72,
+        {
+            message: "Password cannot exceed 72 UTF-8 bytes."
+        }
+    );
+
+
+/* =========================================
+   REPORTER REGISTRATION
+========================================= */
 
 export const registerSchema = z
     .object({
@@ -10,46 +55,17 @@ export const registerSchema = z
             .string()
             .trim()
             .min(
-                3,
-                "Please enter your full name."
+                2,
+                "Please enter at least 2 characters for your name."
             )
             .max(
                 60,
                 "Name cannot exceed 60 characters."
             ),
 
+        email: emailSchema,
 
-        email: z
-            .string()
-            .trim()
-            .email(
-                "Enter a valid email address."
-            ),
-
-
-        password: z
-            .string()
-            .min(
-                10,
-                "Password must contain at least 10 characters."
-            )
-            .max(
-                128,
-                "Password is too long."
-            )
-            .regex(
-                /[a-z]/,
-                "Password must contain a lowercase letter."
-            )
-            .regex(
-                /[A-Z]/,
-                "Password must contain an uppercase letter."
-            )
-            .regex(
-                /\d/,
-                "Password must contain a number."
-            ),
-
+        password: registrationPasswordSchema,
 
         confirmPassword: z
             .string()
@@ -58,47 +74,31 @@ export const registerSchema = z
                 "Please confirm your password."
             ),
 
-
-        agreement: z
-            .boolean()
-            .refine(
-                (value) => value === true,
-                {
-                    message:
-                        "Please confirm that you understand Ngao is currently a prototype."
-                }
-            )
+        agreement: z.boolean().refine(
+            (value) => value === true,
+            {
+                message:
+                    "Please confirm that you understand Ngao is currently a prototype."
+            }
+        )
 
     })
-
     .refine(
-        (data) =>
-            data.password ===
-            data.confirmPassword,
+        (data) => data.password === data.confirmPassword,
         {
-            message:
-                "Passwords do not match.",
-
-            path:
-                ["confirmPassword"]
+            message: "Passwords do not match.",
+            path: ["confirmPassword"]
         }
     );
 
 
-
 /* =========================================
-   USER LOGIN
+   REPORTER AND ANALYST LOGIN
 ========================================= */
 
 export const loginSchema = z.object({
 
-    email: z
-        .string()
-        .trim()
-        .email(
-            "Enter a valid email address."
-        ),
-
+    email: emailSchema,
 
     password: z
         .string()

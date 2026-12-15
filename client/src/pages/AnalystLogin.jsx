@@ -1,7 +1,4 @@
-import {
-    useState
-} from "react";
-
+import { useState } from "react";
 
 import {
     Link,
@@ -9,80 +6,38 @@ import {
     useNavigate
 } from "react-router-dom";
 
+import { useForm } from "react-hook-form";
 
-import {
-    useForm
-} from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
+import FormField from "../components/ui/FormField.jsx";
 
-import {
-    zodResolver
-} from "@hookform/resolvers/zod";
+import { loginSchema } from "../schemas/authSchemas.js";
 
-
-import FormField
-    from "../components/ui/FormField.jsx";
-
-
-import {
-    loginSchema
-} from "../schemas/authSchemas.js";
-
-
-import {
-    useAuth
-} from "../hooks/useAuth.js";
-
+import { useAuth } from "../hooks/useAuth.js";
 
 import "./Auth.css";
 
 
 function AnalystLogin() {
 
-    const navigate =
-        useNavigate();
+    const navigate = useNavigate();
+
+    const location = useLocation();
+
+    const { loginAccount, logout } = useAuth();
+
+    const [showPassword, setShowPassword] = useState(false);
+
+    const [serverError, setServerError] = useState("");
 
 
-    const location =
-        useLocation();
-
-
-    const {
-        loginAccount,
-        logout
-    } = useAuth();
-
-
-    const [
-        showPassword,
-        setShowPassword
-    ] = useState(false);
-
-
-    const [
-        serverError,
-        setServerError
-    ] = useState("");
-
-
-    /*
-        If the analyst was redirected here
-        from a protected analyst page,
-        remember that destination.
-
-        Otherwise default to the analyst
-        dashboard.
-    */
-
-    const intendedDestination =
-        location.state?.from?.pathname ||
-        "/analyst/dashboard";
-
+    /* =========================================
+       FORM CONFIGURATION
+    ========================================= */
 
     const {
-
         register,
-
         handleSubmit,
 
         formState: {
@@ -92,85 +47,65 @@ function AnalystLogin() {
 
     } = useForm({
 
-        resolver:
-            zodResolver(
-                loginSchema
-            ),
+        resolver: zodResolver(loginSchema),
 
         defaultValues: {
-
             email: "",
-
             password: ""
-
         }
 
     });
 
 
-
     /* =========================================
-       ANALYST LOGIN
+       ANALYST AUTHENTICATION
     ========================================= */
 
-    async function onSubmit(
-        data
-    ) {
+    async function onSubmit(data) {
 
         setServerError("");
 
-
         try {
 
-            const authenticatedUser =
-                await loginAccount({
+            const authenticatedUser = await loginAccount({
 
-                    email:
-                        data.email,
+                email: data.email,
 
-                    password:
-                        data.password
+                password: data.password
 
-                });
+            });
 
 
+            // Only analysts can use this portal.
 
-            /*
-                Analyst Portal only accepts
-                role="analyst".
-            */
-
-            if (
-                authenticatedUser.role
-                !== "analyst"
-            ) {
+            if (authenticatedUser.role !== "ANALYST") {
 
                 await logout();
-
 
                 setServerError(
                     "This portal is restricted to authorised safety analysts."
                 );
-
 
                 return;
 
             }
 
 
+            // Return to the requested analyst page.
 
-            /*
-                Return analyst to the page
-                they originally requested.
-            */
+            const requestedPath =
+                location.state?.from?.pathname;
 
-            navigate(
-                intendedDestination,
-                {
-                    replace:
-                        true
-                }
-            );
+            const intendedDestination =
+                requestedPath?.startsWith("/analyst/") &&
+                requestedPath !== "/analyst/login"
+                    ? requestedPath
+                    : "/analyst/dashboard";
+
+
+            navigate(intendedDestination, {
+                replace: true
+            });
 
         } catch (error) {
 
@@ -184,7 +119,6 @@ function AnalystLogin() {
     }
 
 
-
     return (
 
         <main className="auth-page">
@@ -193,37 +127,26 @@ function AnalystLogin() {
 
                 <div className="auth-layout">
 
+                    {/* ANALYST LOGIN FORM */}
 
-                    {/* =========================
-                        ANALYST LOGIN FORM
-                    ========================= */}
-
-                    <section
-                        className="
-                            auth-card
-                            animate-fade-up
-                        "
-                    >
+                    <section className="auth-card animate-fade-up">
 
                         <p className="eyebrow">
                             ANALYST PORTAL
                         </p>
 
-
                         <h1>
                             Safety Analyst Access
                         </h1>
 
-
                         <p className="auth-description">
 
                             Sign in using an authorised
-                            analyst account to review
-                            submitted digital safety
+                            analyst account to review and
+                            assess submitted digital scam
                             reports.
 
                         </p>
-
 
 
                         {/* SERVER ERROR */}
@@ -234,35 +157,23 @@ function AnalystLogin() {
                                 className="auth-error"
                                 role="alert"
                             >
-
                                 {serverError}
-
                             </div>
 
                         )}
 
 
-
                         <form
-                            onSubmit={
-                                handleSubmit(
-                                    onSubmit
-                                )
-                            }
+                            onSubmit={handleSubmit(onSubmit)}
                             noValidate
                         >
-
 
                             {/* EMAIL */}
 
                             <FormField
                                 label="Analyst Email"
                                 name="email"
-                                error={
-                                    errors
-                                        .email
-                                        ?.message
-                                }
+                                error={errors.email?.message}
                             >
 
                                 <input
@@ -270,18 +181,11 @@ function AnalystLogin() {
                                     type="email"
                                     autoComplete="email"
                                     placeholder="analyst@example.com"
-                                    aria-invalid={
-                                        errors.email
-                                            ? "true"
-                                            : "false"
-                                    }
-                                    {...register(
-                                        "email"
-                                    )}
+                                    aria-invalid={!!errors.email}
+                                    {...register("email")}
                                 />
 
                             </FormField>
-
 
 
                             {/* PASSWORD */}
@@ -289,11 +193,7 @@ function AnalystLogin() {
                             <FormField
                                 label="Password"
                                 name="password"
-                                error={
-                                    errors
-                                        .password
-                                        ?.message
-                                }
+                                error={errors.password?.message}
                             >
 
                                 <div className="password-wrapper">
@@ -307,28 +207,17 @@ function AnalystLogin() {
                                         }
                                         autoComplete="current-password"
                                         placeholder="Enter analyst password"
-                                        aria-invalid={
-                                            errors.password
-                                                ? "true"
-                                                : "false"
-                                        }
-                                        {...register(
-                                            "password"
-                                        )}
+                                        aria-invalid={!!errors.password}
+                                        {...register("password")}
                                     />
-
 
                                     <button
                                         type="button"
                                         className="password-toggle"
-                                        onClick={
-                                            () =>
-                                                setShowPassword(
-                                                    (
-                                                        current
-                                                    ) =>
-                                                        !current
-                                                )
+                                        onClick={() =>
+                                            setShowPassword(
+                                                (current) => !current
+                                            )
                                         }
                                         aria-label={
                                             showPassword
@@ -337,11 +226,7 @@ function AnalystLogin() {
                                         }
                                     >
 
-                                        {
-                                            showPassword
-                                                ? "Hide"
-                                                : "Show"
-                                        }
+                                        {showPassword ? "Hide" : "Show"}
 
                                     </button>
 
@@ -350,15 +235,12 @@ function AnalystLogin() {
                             </FormField>
 
 
-
                             {/* SUBMIT */}
 
                             <button
                                 type="submit"
                                 className="auth-submit"
-                                disabled={
-                                    isSubmitting
-                                }
+                                disabled={isSubmitting}
                             >
 
                                 {
@@ -372,16 +254,13 @@ function AnalystLogin() {
                         </form>
 
 
-
                         <p className="auth-switch">
 
                             Not an analyst?
                             {" "}
 
                             <Link to="/login">
-
-                                Go to User Portal
-
+                                Go to Reporter Portal
                             </Link>
 
                         </p>
@@ -389,10 +268,7 @@ function AnalystLogin() {
                     </section>
 
 
-
-                    {/* =========================
-                        ANALYST ACCESS INFO
-                    ========================= */}
+                    {/* ANALYST SECURITY INFORMATION */}
 
                     <aside className="auth-info">
 
@@ -400,11 +276,9 @@ function AnalystLogin() {
                             RESTRICTED ACCESS
                         </p>
 
-
                         <h2>
                             Analyst accounts are controlled.
                         </h2>
-
 
 
                         <div className="auth-info-item">
@@ -412,7 +286,6 @@ function AnalystLogin() {
                             <h3>
                                 No public registration
                             </h3>
-
 
                             <p>
 
@@ -425,25 +298,22 @@ function AnalystLogin() {
                         </div>
 
 
-
                         <div className="auth-info-item">
 
                             <h3>
                                 Role-based access
                             </h3>
 
-
                             <p>
 
                                 Only accounts assigned the
                                 analyst role can access
-                                analyst tools and review
-                                submitted reports.
+                                investigation tools and
+                                review submitted reports.
 
                             </p>
 
                         </div>
-
 
 
                         <div className="auth-info-item">
@@ -452,20 +322,34 @@ function AnalystLogin() {
                                 Review responsibly
                             </h3>
 
+                            <p>
+
+                                Report information should only
+                                be accessed for legitimate
+                                incident assessment purposes.
+
+                            </p>
+
+                        </div>
+
+
+                        <div className="auth-info-item">
+
+                            <h3>
+                                Preliminary assessments
+                            </h3>
 
                             <p>
 
-                                Reports may contain sensitive
-                                contextual information and
-                                should only be accessed for
-                                legitimate review purposes.
+                                Analyst assessments are not
+                                official findings of fraud or
+                                criminal activity.
 
                             </p>
 
                         </div>
 
                     </aside>
-
 
                 </div>
 
