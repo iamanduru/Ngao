@@ -13,8 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 
-@Service 
-@Transactional(readOnly = true) 
+@Service
+@Transactional(readOnly = true)
 public class AuthService {
     private final UserAccountRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -29,7 +29,7 @@ public class AuthService {
     }
 
     //Register reporter
-    @Transactional 
+    @Transactional
     public UserAccountResponse register(
         RegisterRequest request
     ){

@@ -12,5 +12,5 @@ public record UpdateReportReviewRequest(
 
     AssessmentOutcome assessmentOutcome
 ) {
-    
+
 }

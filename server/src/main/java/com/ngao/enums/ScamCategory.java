@@ -10,5 +10,5 @@ public enum ScamCategory {
     FAKE_ONLINE_STORE,
     ACCOUNT_TAKEOVER_ATTEMPT,
     OTHER
-    
+
 }

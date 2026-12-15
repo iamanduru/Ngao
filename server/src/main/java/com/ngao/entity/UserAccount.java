@@ -88,7 +88,7 @@ public class UserAccount {
         this.active = true;
     }
 
-    @PrePersist 
+    @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();
         this.createdAt = now;
