@@ -1,7 +1,4 @@
-import {
-    useState
-} from "react";
-
+import { useState } from "react";
 
 import {
     Link,
@@ -9,68 +6,38 @@ import {
     useNavigate
 } from "react-router-dom";
 
+import { useForm } from "react-hook-form";
 
-import {
-    useForm
-} from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
+import FormField from "../components/ui/FormField.jsx";
 
-import {
-    zodResolver
-} from "@hookform/resolvers/zod";
+import { loginSchema } from "../schemas/authSchemas.js";
 
-
-import FormField
-    from "../components/ui/FormField.jsx";
-
-
-import {
-    loginSchema
-} from "../schemas/authSchemas.js";
-
-
-import {
-    useAuth
-} from "../hooks/useAuth.js";
-
+import { useAuth } from "../hooks/useAuth.js";
 
 import "./Auth.css";
 
 
 function UserLogin() {
 
-    const navigate =
-        useNavigate();
+    const navigate = useNavigate();
+
+    const location = useLocation();
+
+    const { loginAccount, logout } = useAuth();
+
+    const [showPassword, setShowPassword] = useState(false);
+
+    const [serverError, setServerError] = useState("");
 
 
-    const location =
-        useLocation();
-
-
-    const {
-        loginAccount,
-        logout
-    } = useAuth();
-
-
-
-    const [
-        showPassword,
-        setShowPassword
-    ] = useState(false);
-
-
-    const [
-        serverError,
-        setServerError
-    ] = useState("");
-
-
+    /* =========================================
+       FORM CONFIGURATION
+    ========================================= */
 
     const {
-
         register,
-
         handleSubmit,
 
         formState: {
@@ -80,93 +47,66 @@ function UserLogin() {
 
     } = useForm({
 
-        resolver:
-            zodResolver(
-                loginSchema
-            ),
+        resolver: zodResolver(loginSchema),
 
         defaultValues: {
-
             email: "",
-
             password: ""
-
         }
 
     });
 
 
+    /* =========================================
+       REPORTER AUTHENTICATION
+    ========================================= */
 
-    /*
-        If ProtectedRoute sent the user here,
-        remember where they originally wanted
-        to go.
-
-        Otherwise default to /dashboard.
-    */
-
-    const intendedDestination =
-        location.state?.from?.pathname ||
-        "/dashboard";
-
-
-
-    async function onSubmit(
-        data
-    ) {
+    async function onSubmit(data) {
 
         setServerError("");
 
-
         try {
 
-            const authenticatedUser =
-                await loginAccount({
+            const authenticatedUser = await loginAccount({
 
-                    email:
-                        data.email,
+                email: data.email,
 
-                    password:
-                        data.password
+                password: data.password
 
-                });
+            });
 
 
+            // Only reporters can use this portal.
 
-            /* =================================
-               USER PORTAL ROLE CHECK
-            ================================= */
-
-            if (
-                authenticatedUser.role
-                !== "user"
-            ) {
+            if (authenticatedUser.role !== "REPORTER") {
 
                 await logout();
-
 
                 setServerError(
                     "Analyst accounts must sign in through the Analyst Portal."
                 );
-
 
                 return;
 
             }
 
 
+            // Return to the requested reporter page.
 
-            /* =================================
-               RETURN TO INTENDED PAGE
-            ================================= */
+            const requestedPath =
+                location.state?.from?.pathname;
 
-            navigate(
-                intendedDestination,
-                {
-                    replace:
-                        true
-                }
-            );
+            const intendedDestination =
+                requestedPath?.startsWith("/") &&
+                !requestedPath.startsWith("//") &&
+                !requestedPath.startsWith("/analyst")
+                    ? requestedPath
+                    : "/dashboard";
+
+
+            navigate(intendedDestination, {
+                replace: true
+            });
 
         } catch (error) {
 
@@ -180,7 +120,6 @@ function UserLogin() {
     }
 
 
-
     return (
 
         <main className="auth-page">
@@ -189,37 +128,25 @@ function UserLogin() {
 
                 <div className="auth-layout">
 
+                    {/* REPORTER LOGIN FORM */}
 
-                    {/* =========================
-                        LOGIN FORM
-                    ========================= */}
-
-                    <section
-                        className="
-                            auth-card
-                            animate-fade-up
-                        "
-                    >
+                    <section className="auth-card animate-fade-up">
 
                         <p className="eyebrow">
-                            USER ACCESS
+                            REPORTER ACCESS
                         </p>
-
 
                         <h1>
                             Welcome back
                         </h1>
 
-
                         <p className="auth-description">
 
-                            Sign in to submit suspicious
-                            digital activity reports and
-                            track your previous
-                            submissions.
+                            Sign in to report suspicious
+                            digital activity and track your
+                            submitted incidents.
 
                         </p>
-
 
 
                         {/* SERVER ERROR */}
@@ -230,35 +157,23 @@ function UserLogin() {
                                 className="auth-error"
                                 role="alert"
                             >
-
                                 {serverError}
-
                             </div>
 
                         )}
 
 
-
                         <form
-                            onSubmit={
-                                handleSubmit(
-                                    onSubmit
-                                )
-                            }
+                            onSubmit={handleSubmit(onSubmit)}
                             noValidate
                         >
-
 
                             {/* EMAIL */}
 
                             <FormField
                                 label="Email Address"
                                 name="email"
-                                error={
-                                    errors
-                                        .email
-                                        ?.message
-                                }
+                                error={errors.email?.message}
                             >
 
                                 <input
@@ -266,18 +181,11 @@ function UserLogin() {
                                     type="email"
                                     autoComplete="email"
                                     placeholder="you@example.com"
-                                    aria-invalid={
-                                        errors.email
-                                            ? "true"
-                                            : "false"
-                                    }
-                                    {...register(
-                                        "email"
-                                    )}
+                                    aria-invalid={!!errors.email}
+                                    {...register("email")}
                                 />
 
                             </FormField>
-
 
 
                             {/* PASSWORD */}
@@ -285,11 +193,7 @@ function UserLogin() {
                             <FormField
                                 label="Password"
                                 name="password"
-                                error={
-                                    errors
-                                        .password
-                                        ?.message
-                                }
+                                error={errors.password?.message}
                             >
 
                                 <div className="password-wrapper">
@@ -303,28 +207,17 @@ function UserLogin() {
                                         }
                                         autoComplete="current-password"
                                         placeholder="Enter your password"
-                                        aria-invalid={
-                                            errors.password
-                                                ? "true"
-                                                : "false"
-                                        }
-                                        {...register(
-                                            "password"
-                                        )}
+                                        aria-invalid={!!errors.password}
+                                        {...register("password")}
                                     />
-
 
                                     <button
                                         type="button"
                                         className="password-toggle"
-                                        onClick={
-                                            () =>
-                                                setShowPassword(
-                                                    (
-                                                        current
-                                                    ) =>
-                                                        !current
-                                                )
+                                        onClick={() =>
+                                            setShowPassword(
+                                                (current) => !current
+                                            )
                                         }
                                         aria-label={
                                             showPassword
@@ -333,11 +226,7 @@ function UserLogin() {
                                         }
                                     >
 
-                                        {
-                                            showPassword
-                                                ? "Hide"
-                                                : "Show"
-                                        }
+                                        {showPassword ? "Hide" : "Show"}
 
                                     </button>
 
@@ -346,13 +235,12 @@ function UserLogin() {
                             </FormField>
 
 
+                            {/* SUBMIT */}
 
                             <button
                                 type="submit"
                                 className="auth-submit"
-                                disabled={
-                                    isSubmitting
-                                }
+                                disabled={isSubmitting}
                             >
 
                                 {
@@ -366,16 +254,13 @@ function UserLogin() {
                         </form>
 
 
-
                         <p className="auth-switch">
 
                             Don't have an account?
                             {" "}
 
                             <Link to="/register">
-
                                 Create one
-
                             </Link>
 
                         </p>
@@ -383,10 +268,7 @@ function UserLogin() {
                     </section>
 
 
-
-                    {/* =========================
-                        SECURITY PANEL
-                    ========================= */}
+                    {/* SECURITY INFORMATION */}
 
                     <aside className="auth-info">
 
@@ -394,11 +276,9 @@ function UserLogin() {
                             SAFE SIGN-IN
                         </p>
 
-
                         <h2>
                             A few things to remember.
                         </h2>
-
 
 
                         <div className="auth-info-item">
@@ -406,7 +286,6 @@ function UserLogin() {
                             <h3>
                                 Check where you are signing in
                             </h3>
-
 
                             <p>
 
@@ -418,25 +297,21 @@ function UserLogin() {
                         </div>
 
 
-
                         <div className="auth-info-item">
 
                             <h3>
                                 Never share your password
                             </h3>
 
-
                             <p>
 
                                 Ngao personnel should never
                                 ask you to send your password
-                                through email, chat or a
-                                report.
+                                through email, chat or a report.
 
                             </p>
 
                         </div>
-
 
 
                         <div className="auth-info-item">
@@ -445,18 +320,16 @@ function UserLogin() {
                                 Analyst access is separate
                             </h3>
 
-
                             <p>
 
-                                Authorised analysts use the
-                                dedicated Analyst Portal.
+                                Authorised safety analysts use
+                                the dedicated Analyst Portal.
 
                             </p>
 
                         </div>
 
                     </aside>
-
 
                 </div>
 

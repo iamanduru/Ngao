@@ -947,3 +947,61 @@
     }
 
 }
+
+/* =========================================
+   REPORT MANAGEMENT ACTIONS
+========================================= */
+
+.report-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding-top: 18px;
+    margin-top: 18px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.report-card-actions .btn-danger {
+    background: #fff1f2;
+    border: 1px solid #fecdd3;
+    color: #be123c;
+    cursor: pointer;
+}
+
+.report-card-actions .btn-danger:hover:not(:disabled) {
+    background: #ffe4e6;
+    border-color: #fda4af;
+}
+
+.report-card-actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.user-dashboard .report-form-card {
+    margin-bottom: 24px;
+}
+
+.user-dashboard .report-form-card > .btn {
+    margin-top: 16px;
+}
+
+.user-dashboard .report-id,
+.user-dashboard .user-report-evidence code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+@media (max-width: 600px) {
+
+    .report-card-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .report-card-actions button {
+        width: 100%;
+    }
+
+}

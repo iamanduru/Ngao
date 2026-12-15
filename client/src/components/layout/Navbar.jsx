@@ -1,22 +1,18 @@
+import { useState } from "react";
+
 import {
     NavLink,
     useNavigate
 } from "react-router-dom";
 
-
-import {
-    useAuth
-} from "../../hooks/useAuth.js";
-
+import { useAuth } from "../../hooks/useAuth.js";
 
 import "./Navbar.css";
 
 
 function Navbar() {
 
-    const navigate =
-        useNavigate();
-
+    const navigate = useNavigate();
 
     const {
         user,
@@ -24,11 +20,16 @@ function Navbar() {
         logout
     } = useAuth();
 
+    const [loggingOut, setLoggingOut] = useState(false);
+
+    const [logoutError, setLogoutError] = useState("");
 
 
-    function navLinkClass({
-        isActive
-    }) {
+    /* =========================================
+       ACTIVE NAVIGATION LINK
+    ========================================= */
+
+    function navLinkClass({ isActive }) {
 
         return isActive
             ? "nav-link active"
@@ -37,29 +38,55 @@ function Navbar() {
     }
 
 
+    /* =========================================
+       LOGOUT
+    ========================================= */
 
     async function handleLogout() {
+
+        if (loggingOut) {
+
+            return;
+
+        }
+
+        setLoggingOut(true);
+
+        setLogoutError("");
 
         try {
 
             await logout();
 
-
-            navigate(
-                "/"
-            );
+            navigate("/", {
+                replace: true
+            });
 
         } catch (error) {
 
-            console.error(
-                "Unable to log out:",
-                error
+            setLogoutError(
+                error.message ||
+                "Unable to log out. Please try again."
             );
+
+        } finally {
+
+            setLoggingOut(false);
 
         }
 
     }
 
+
+    /* =========================================
+       USER ROLES
+    ========================================= */
+
+    const isReporter =
+        user?.role === "REPORTER";
+
+    const isAnalyst =
+        user?.role === "ANALYST";
 
 
     return (
@@ -67,7 +94,6 @@ function Navbar() {
         <header className="site-header">
 
             <div className="navbar-container">
-
 
                 {/* BRAND */}
 
@@ -82,60 +108,46 @@ function Navbar() {
                 </NavLink>
 
 
-
-                {/* NAVIGATION */}
+                {/* MAIN NAVIGATION */}
 
                 <nav
                     className="main-nav"
                     aria-label="Main navigation"
                 >
 
+                    {/* PUBLIC NAVIGATION */}
 
                     <NavLink
                         to="/"
                         end
-                        className={
-                            navLinkClass
-                        }
+                        className={navLinkClass}
                     >
-
                         Home
-
                     </NavLink>
-
-
 
                     <NavLink
                         to="/about"
-                        className={
-                            navLinkClass
-                        }
+                        className={navLinkClass}
                     >
-
                         About
-
                     </NavLink>
 
                     <NavLink
                         to="/contact"
-                        className={
-                            navLinkClass
-                        }
+                        className={navLinkClass}
                     >
-
                         Contact
-
                     </NavLink>
 
 
-
-                    {/* =========================
-                        LOADING SESSION
-                    ========================= */}
+                    {/* SESSION LOADING */}
 
                     {loading && (
 
-                        <span className="nav-session-loading">
+                        <span
+                            className="nav-session-loading"
+                            role="status"
+                        >
 
                             Checking account...
 
@@ -144,150 +156,117 @@ function Navbar() {
                     )}
 
 
+                    {/* UNAUTHENTICATED VISITORS */}
 
-                    {/* =========================
-                        LOGGED OUT
-                    ========================= */}
+                    {!loading && !user && (
 
-                    {!loading &&
-                        !user && (
+                        <>
 
-                            <>
+                            <NavLink
+                                to="/report"
+                                className={navLinkClass}
+                            >
+                                Report Scam
+                            </NavLink>
 
-                                <NavLink
-                                    to="/report"
-                                    className={
-                                        navLinkClass
-                                    }
-                                >
+                            <NavLink
+                                to="/login"
+                                className={navLinkClass}
+                            >
+                                Reporter Portal
+                            </NavLink>
 
-                                    Report Scam
+                            <NavLink
+                                to="/analyst/login"
+                                className={navLinkClass}
+                            >
+                                Analyst Portal
+                            </NavLink>
 
-                                </NavLink>
+                        </>
 
-
-                                <NavLink
-                                    to="/login"
-                                    className={
-                                        navLinkClass
-                                    }
-                                >
-
-                                    User Portal
-
-                                </NavLink>
+                    )}
 
 
-                                <NavLink
-                                    to="/analyst/login"
-                                    className={
-                                        navLinkClass
-                                    }
-                                >
+                    {/* AUTHENTICATED REPORTER */}
 
-                                    Analyst Portal
+                    {!loading && isReporter && (
 
-                                </NavLink>
+                        <>
 
-                            </>
+                            <NavLink
+                                to="/report"
+                                className={navLinkClass}
+                            >
+                                Report Scam
+                            </NavLink>
 
-                        )}
+                            <NavLink
+                                to="/dashboard"
+                                className={navLinkClass}
+                            >
+                                My Dashboard
+                            </NavLink>
 
+                        </>
 
-
-                    {/* =========================
-                        NORMAL USER
-                    ========================= */}
-
-                    {!loading &&
-                        user?.role ===
-                            "user" && (
-
-                            <>
-
-                                <NavLink
-                                    to="/report"
-                                    className={
-                                        navLinkClass
-                                    }
-                                >
-
-                                    Report Scam
-
-                                </NavLink>
+                    )}
 
 
-                                <NavLink
-                                    to="/dashboard"
-                                    className={
-                                        navLinkClass
-                                    }
-                                >
+                    {/* AUTHENTICATED ANALYST */}
 
-                                    My Dashboard
+                    {!loading && isAnalyst && (
 
-                                </NavLink>
+                        <NavLink
+                            to="/analyst/dashboard"
+                            className={navLinkClass}
+                        >
+                            Analyst Dashboard
+                        </NavLink>
 
-
-                                <button
-                                    type="button"
-                                    className="nav-logout"
-                                    onClick={
-                                        handleLogout
-                                    }
-                                >
-
-                                    Logout
-
-                                </button>
-
-                            </>
-
-                        )}
+                    )}
 
 
+                    {/* AUTHENTICATED USER LOGOUT */}
 
-                    {/* =========================
-                        ANALYST
-                    ========================= */}
+                    {!loading && user && (
 
-                    {!loading &&
-                        user?.role ===
-                            "analyst" && (
+                        <button
+                            type="button"
+                            className="nav-logout"
+                            onClick={handleLogout}
+                            disabled={loggingOut}
+                        >
 
-                            <>
+                            {
+                                loggingOut
+                                    ? "Signing out..."
+                                    : "Logout"
+                            }
 
-                                <NavLink
-                                    to="/analyst/dashboard"
-                                    className={
-                                        navLinkClass
-                                    }
-                                >
+                        </button>
 
-                                    Analyst Dashboard
-
-                                </NavLink>
-
-
-                                <button
-                                    type="button"
-                                    className="nav-logout"
-                                    onClick={
-                                        handleLogout
-                                    }
-                                >
-
-                                    Logout
-
-                                </button>
-
-                            </>
-
-                        )}
+                    )}
 
                 </nav>
 
             </div>
+
+
+            {/* LOGOUT ERROR */}
+
+            {logoutError && (
+
+                <div
+                    className="container"
+                    role="alert"
+                >
+
+                    {logoutError}
+
+                </div>
+
+            )}
 
         </header>
 

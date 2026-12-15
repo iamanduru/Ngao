@@ -175,3 +175,46 @@
     }
 
 }
+
+/* =========================================
+   HELP CENTRE
+========================================= */
+
+.help-topics {
+    display: grid;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.help-topic {
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--background);
+}
+
+.help-topic summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--navy);
+    line-height: 1.6;
+}
+
+.help-topic summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 4px;
+}
+
+.help-topic p {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+.contact-safety-note a {
+    display: inline-block;
+    margin-top: 10px;
+    color: var(--primary);
+    font-weight: 600;
+}

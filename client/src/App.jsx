@@ -1,59 +1,19 @@
-import {
-    Route,
-    Routes
-} from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 
+import Navbar from "./components/layout/Navbar.jsx";
+import Footer from "./components/layout/Footer.jsx";
+import ProtectedRoute from "./components/auth/ProtectedRoute.jsx";
 
-import Navbar
-    from "./components/layout/Navbar.jsx";
-
-
-import Footer
-    from "./components/layout/Footer.jsx";
-
-
-import ProtectedRoute
-    from "./components/auth/ProtectedRoute.jsx";
-
-
-import Home
-    from "./pages/Home.jsx";
-
-
-import About
-    from "./pages/About.jsx";
-
-
-import Contact
-    from "./pages/Contact.jsx";
-
-
-import ReportScam
-    from "./pages/ReportScam.jsx";
-
-
-import UserLogin
-    from "./pages/UserLogin.jsx";
-
-
-import UserRegister
-    from "./pages/UserRegister.jsx";
-
-
-import UserDashboard
-    from "./pages/UserDashboard.jsx";
-
-
-import AnalystLogin
-    from "./pages/AnalystLogin.jsx";
-
-
-import AnalystDashboard
-    from "./pages/AnalystDashboard.jsx";
-
-
-import NotFound
-    from "./pages/NotFound.jsx";
+import Home from "./pages/Home.jsx";
+import About from "./pages/About.jsx";
+import Contact from "./pages/Contact.jsx";
+import ReportScam from "./pages/ReportScam.jsx";
+import UserLogin from "./pages/UserLogin.jsx";
+import UserRegister from "./pages/UserRegister.jsx";
+import UserDashboard from "./pages/UserDashboard.jsx";
+import AnalystLogin from "./pages/AnalystLogin.jsx";
+import AnalystDashboard from "./pages/AnalystDashboard.jsx";
+import NotFound from "./pages/NotFound.jsx";
 
 
 function App() {
@@ -62,30 +22,22 @@ function App() {
 
         <>
 
-            {/* =========================
-                ACCESSIBILITY
-            ========================= */}
+            {/* ACCESSIBILITY */}
 
             <a
                 href="#main-content"
                 className="skip-link"
             >
-
                 Skip to main content
-
             </a>
 
 
-            {/* =========================
-                NAVIGATION
-            ========================= */}
+            {/* NAVIGATION */}
 
             <Navbar />
 
 
-            {/* =========================
-                APPLICATION ROUTES
-            ========================= */}
+            {/* APPLICATION ROUTES */}
 
             <div
                 id="main-content"
@@ -94,61 +46,46 @@ function App() {
 
                 <Routes>
 
-
-                    {/* PUBLIC */}
+                    {/* PUBLIC ROUTES */}
 
                     <Route
                         path="/"
-                        element={
-                            <Home />
-                        }
+                        element={<Home />}
                     />
-
 
                     <Route
                         path="/about"
-                        element={
-                            <About />
-                        }
+                        element={<About />}
                     />
-
 
                     <Route
                         path="/contact"
-                        element={
-                            <Contact />
-                        }
+                        element={<Contact />}
                     />
 
 
-                    {/* USER AUTH */}
+                    {/* REPORTER AUTHENTICATION */}
 
                     <Route
                         path="/login"
-                        element={
-                            <UserLogin />
-                        }
+                        element={<UserLogin />}
                     />
-
 
                     <Route
                         path="/register"
-                        element={
-                            <UserRegister />
-                        }
+                        element={<UserRegister />}
                     />
 
 
-                    {/* USER PROTECTED */}
+                    {/* REPORTER PROTECTED ROUTES */}
 
                     <Route
                         path="/report"
                         element={
 
                             <ProtectedRoute
-                                allowedRoles={[
-                                    "user"
-                                ]}
+                                allowedRoles={["REPORTER"]}
+                                redirectTo="/login"
                             >
 
                                 <ReportScam />
@@ -158,15 +95,13 @@ function App() {
                         }
                     />
 
-
                     <Route
                         path="/dashboard"
                         element={
 
                             <ProtectedRoute
-                                allowedRoles={[
-                                    "user"
-                                ]}
+                                allowedRoles={["REPORTER"]}
+                                redirectTo="/login"
                             >
 
                                 <UserDashboard />
@@ -177,26 +112,22 @@ function App() {
                     />
 
 
-                    {/* ANALYST AUTH */}
+                    {/* ANALYST AUTHENTICATION */}
 
                     <Route
                         path="/analyst/login"
-                        element={
-                            <AnalystLogin />
-                        }
+                        element={<AnalystLogin />}
                     />
 
 
-                    {/* ANALYST PROTECTED */}
+                    {/* ANALYST PROTECTED ROUTES */}
 
                     <Route
                         path="/analyst/dashboard"
                         element={
 
                             <ProtectedRoute
-                                allowedRoles={[
-                                    "analyst"
-                                ]}
+                                allowedRoles={["ANALYST"]}
                                 redirectTo="/analyst/login"
                             >
 
@@ -208,24 +139,19 @@ function App() {
                     />
 
 
-                    {/* 404 */}
+                    {/* PAGE NOT FOUND */}
 
                     <Route
                         path="*"
-                        element={
-                            <NotFound />
-                        }
+                        element={<NotFound />}
                     />
-
 
                 </Routes>
 
             </div>
 
 
-            {/* =========================
-                FOOTER
-            ========================= */}
+            {/* FOOTER */}
 
             <Footer />
 
