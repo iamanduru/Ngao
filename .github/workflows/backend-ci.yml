@@ -1,0 +1,74 @@
+name: Ngao Backend CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-build-and-test:
+    name: Backend Build and Tests
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18
+
+        env:
+          POSTGRES_DB: ngao_test
+          POSTGRES_USER: ngao_ci
+          POSTGRES_PASSWORD: ngao_ci_test_only
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U ngao_ci -d ngao_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/ngao_test
+      DB_USERNAME: ngao_ci
+      DB_PASSWORD: ngao_ci_test_only
+
+      ANALYST_BOOTSTRAP_ENABLED: "false"
+      NGAO_DOCS_ENABLED: "false"
+
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: server/pom.xml
+
+      - name: Verify Java and Maven versions
+        run: |
+          java -version
+          mvn -version
+
+      - name: Build and run automated tests
+        run: mvn --batch-mode --no-transfer-progress clean verify

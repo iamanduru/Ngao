@@ -75,7 +75,20 @@ public class UserAccount {
 
     }
 
-    @PrePersist 
+    public UserAccount(
+        String name,
+        String email,
+        String passwordHash,
+        UserRole role
+    ) {
+        this.name = name;
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.role = role;
+        this.active = true;
+    }
+
+    @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();
         this.createdAt = now;

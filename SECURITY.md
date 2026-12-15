@@ -1,1024 +1,144 @@
 # Security Policy — Ngao
 
-## Overview
+## Scope and security objectives
 
-Ngao is a digital scam and phishing reporting prototype developed with secure software engineering principles in mind.
+Ngao is an educational digital scam reporting and investigation platform. This policy describes the current Spring Boot backend milestone, not the security posture of the earlier Node.js prototype or a production service.
 
-The application handles authentication, user-submitted scam reports, potentially suspicious URLs, role-based access, and analyst review functionality.
+The system aims to protect account credentials, separate reporter and analyst privileges, prevent cross-user access, validate untrusted inputs, preserve report-state rules and avoid accidental exposure of sensitive incident information. Only fictional data should be used for development, testing and demonstrations.
 
-Because these features involve security-sensitive operations, the project treats the backend as the primary security boundary.
+## Security architecture and trust boundaries
 
-> Ngao is currently an educational prototype and is not intended to operate as a production cybercrime reporting platform.
+The frontend is responsible for navigation, usability and client-side validation. The Spring Security filter chain, REST controllers, service layer and persistence constraints form the backend security boundary. Hiding privileged buttons or protecting React routes does not establish authorization.
 
----
-
-# Security Objectives
-
-The security design of Ngao aims to:
-
-- protect user credentials;
-- prevent unauthorised access;
-- separate Reporter and Safety Analyst privileges;
-- prevent users from accessing other users' reports;
-- prevent clients from spoofing their identity;
-- validate all security-sensitive input on the server;
-- reduce accidental submission of passwords, OTPs, PINs, and security codes;
-- handle suspicious URLs safely;
-- limit repeated authentication attempts;
-- restrict oversized requests;
-- provide appropriate security headers;
-- avoid exposing sensitive internal application information.
-
----
-
-# Security Architecture
-
-Ngao follows the principle that:
-
-```text
-Frontend controls user experience.
-
-Backend controls security.
+```mermaid
+flowchart TD
+    A[Untrusted browser request] --> B[Spring Security: session, CSRF, roles]
+    B --> C[Controller: request validation]
+    C --> D[Service: identity, ownership, state rules]
+    D --> E[(PostgreSQL)]
 ```
 
-The React application provides:
+The existing React prototype still needs migration to the new API. Its validation, role-aware navigation and safe rendering controls must be verified again before integrated security claims are made.
 
-- navigation;
-- protected-page behaviour;
-- client-side validation;
-- user feedback.
+## Authentication and account management
 
-The Express backend performs:
+- Public registration creates Reporter accounts. Privileged Safety Analyst accounts are provisioned through explicit server configuration; the initializer is disabled by default.
+- BCrypt with work factor 12 hashes passwords before storage. Registration requires 15–72 characters and a maximum of 72 UTF-8 bytes. API account responses do not expose passwords or password hashes.
+- Login uses form-encoded email and password fields and returns a generic invalid-credentials message on authentication failure. This reduces information disclosed by login errors; it is not a complete account-enumeration defence.
+- Analyst provisioning does not overwrite existing accounts. Remove temporary provisioning credentials after initial setup. There is no public password recovery or analyst management interface yet.
 
-- authentication;
-- authorization;
-- session management;
-- role verification;
-- report ownership enforcement;
-- server-side validation;
-- password hashing;
-- rate limiting;
-- security-header configuration.
+## Session management and CSRF
 
-Frontend route protection is therefore not considered sufficient on its own.
+Ngao uses Spring Security and server-managed HTTP sessions. The session cookie is named `NGAO_SESSION` and configured with HttpOnly, SameSite=Lax, path `/` and a 30-minute inactivity timeout. The Secure attribute is configurable and disabled for local HTTP. Enable it with HTTPS in deployment. Authentication changes the session identifier to reduce session fixation risk, and logout invalidates the current session.
 
----
+State-changing requests require CSRF protection, including login, registration, logout and report writes. Clients obtain a token through `GET /api/auth/csrf` and send it in the `X-CSRF-TOKEN` header. Obtain a fresh token after login or logout because Spring Security clears the previous token. The CSRF token is not a login credential and cannot replace the session cookie.
 
-# Authentication
+Swagger uses manual CSRF authorization and the same-origin browser session. Clearing Swagger's Authorize dialog does not itself invalidate the server session. Do not disable CSRF to simplify testing.
 
-Ngao uses email and password authentication.
+The current development session store is not intended for resilient multi-instance production deployment. Session revocation and account management beyond the current logout mechanism remain future work.
 
-Passwords are not stored in plain text.
+## Authorization and object-level access
 
-They are hashed using:
-
-```text
-bcrypt
-```
-
-before being stored by the application.
-
-Passwords and password hashes are not returned in normal API responses.
-
----
-
-# Login Error Handling
-
-Invalid login attempts use a generic error message:
-
-```text
-Invalid email or password.
-```
-
-The system intentionally does not reveal whether:
-
-- an email address exists;
-- the password alone was incorrect.
-
-This reduces account-enumeration information.
-
----
-
-# Session Management
-
-Ngao uses:
-
-```text
-express-session
-```
-
-for server-managed authentication sessions.
-
-The browser receives a session cookie rather than storing authentication credentials directly.
-
-The session cookie is configured using:
-
-```text
-HttpOnly
-SameSite=Lax
-```
-
-For local development:
-
-```text
-Secure=false
-```
-
-because the project currently runs using local HTTP.
-
-A production deployment using HTTPS should enable:
-
-```text
-Secure=true
-```
-
----
-
-# Session Fixation Protection
-
-After successful authentication, Ngao regenerates the session before storing authenticated user information.
-
-This helps reduce session fixation risks.
-
----
-
-# Role-Based Access Control
-
-Ngao currently has two roles:
-
-```text
-Reporter
-Safety Analyst
-```
-
-The backend enforces what each role can do.
-
-## Reporter
-
-A Reporter may:
-
-- submit reports;
-- view their own reports;
-- access their own dashboard.
-
-A Reporter may not:
-
-- retrieve all reports;
-- review reports;
-- update report statuses;
-- access analyst-only API operations.
-
----
-
-## Safety Analyst
-
-A Safety Analyst may:
-
-- retrieve all reports;
-- review report information;
-- update report statuses.
-
-A Safety Analyst may not:
-
-- register using the public Reporter registration process;
-- submit reports through Reporter-only endpoints.
-
----
-
-# Analyst Account Provisioning
-
-Safety Analyst accounts are not publicly created through the frontend.
-
-The development analyst is provisioned using server environment variables.
-
-Example:
-
-```env
-ANALYST_EMAIL=
-ANALYST_PASSWORD=
-ANALYST_NAME=
-```
-
-The analyst password is hashed before storage.
-
-Real secrets must never be committed to Git.
-
----
-
-# Report Ownership
-
-Normal users retrieve their reports using:
-
-```http
-GET /api/reports/mine
-```
-
-The backend determines the current user's identity from the authenticated session.
-
-It does not trust a client-supplied user ID when deciding report ownership.
-
-This reduces the risk of insecure direct object reference behaviour.
-
----
-
-# Identity Spoofing Protection
-
-When a Reporter submits a report, identity information is generated from:
-
-```text
-req.session.user
-```
-
-rather than the browser request body.
-
-For example, a malicious user may attempt to send:
-
-```json
-{
-  "userId": "ANL-001",
-  "submittedBy": {
-    "name": "Fake Administrator",
-    "email": "admin@example.com"
-  }
-}
-```
-
-Ngao does not trust these fields.
-
-The report remains associated with the authenticated session user.
-
----
-
-# Input Validation
-
-Ngao performs input validation at two levels.
-
-## Client-Side Validation
-
-The frontend uses:
-
-```text
-Zod
-React Hook Form
-```
-
-to provide immediate validation feedback.
-
-This improves usability but is not considered a security boundary.
-
----
-
-## Server-Side Validation
-
-The backend validates submitted data independently using Zod.
-
-This remains necessary because a malicious user may bypass the React frontend and communicate with the API directly.
-
----
-
-# Sensitive Credential Protection
-
-Ngao attempts to prevent users from submitting sensitive credentials such as:
-
-- passwords;
-- PINs;
-- OTPs;
-- security codes.
-
-For example:
-
-```text
-My OTP is 483921.
-```
-
-is rejected.
-
-A descriptive statement such as:
-
-```text
-The attacker asked me to provide an OTP,
-but I did not share it.
-```
-
-is accepted.
-
-This helps users describe an incident without storing the actual credential.
-
----
-
-# Suspicious URL Handling
-
-Ngao accepts suspicious URLs only when they use:
-
-```text
-http:
-https:
-```
-
-Unsafe schemes such as:
-
-```text
-javascript:
-```
-
-are rejected by server-side validation.
-
----
-
-# Safe URL Display
-
-Reported suspicious URLs are displayed as plain text rather than automatically rendered as clickable hyperlinks.
-
-For example:
-
-```jsx
-<code>
-    {report.suspiciousLink}
-</code>
-```
-
-This reduces the risk of a user or analyst accidentally opening a potentially malicious link during review.
-
----
-
-# Security Headers
-
-Ngao uses:
-
-```text
-Helmet
-```
-
-to provide HTTP security headers.
-
-Security testing confirmed headers including:
-
-```text
-Content-Security-Policy
-Cross-Origin-Opener-Policy
-Cross-Origin-Resource-Policy
-Referrer-Policy
-Strict-Transport-Security
-X-Content-Type-Options
-X-Frame-Options
-```
-
-The exact headers may depend on the installed Helmet version and configuration.
-
----
-
-# Cross-Origin Resource Sharing
-
-CORS is configured so that browser requests are accepted from the configured frontend origin.
-
-Development example:
-
-```env
-CLIENT_ORIGIN=http://localhost:5173
-```
-
-Session credentials are enabled because Ngao uses cookies for authentication.
-
----
-
-# Rate Limiting
-
-Ngao applies rate limiting to reduce abuse.
-
-## Authentication
-
-Repeated authentication requests are limited.
-
-When the limit is reached, the API returns:
-
-```http
-429 Too Many Requests
-```
-
----
-
-## General API
-
-A broader API rate limit is also applied.
-
----
-
-## Support Requests
-
-The Contact / Help endpoint has its own stricter rate limit to reduce spam.
-
----
-
-# Request Size Limiting
-
-JSON request bodies are limited to:
-
-```text
-100 KB
-```
-
-Oversized requests are rejected with:
-
-```http
-413 Payload Too Large
-```
-
-This helps reduce unnecessary memory consumption from unusually large request bodies.
-
----
-
-# Error Handling
-
-Ngao attempts to return meaningful HTTP status codes without exposing unnecessary internal information.
-
-| Status | Meaning |
-|---|---|
-| `400` | Invalid request data |
-| `401` | Authentication required |
-| `403` | Authenticated but not authorised |
-| `404` | Resource or endpoint not found |
-| `413` | Request payload too large |
-| `429` | Too many requests |
-| `500` | Unexpected server error |
-
-Unexpected internal errors are not returned to users with stack traces or sensitive implementation details.
-
----
-
-# Security Testing Performed
-
-The following controls were manually tested against the backend API.
-
-## Authentication
-
-Unauthenticated requests to protected endpoints were rejected.
-
-Result:
-
-```http
-401 Unauthorized
-```
-
-**Passed**
-
----
-
-## Reporter Access to Analyst Endpoint
-
-A normal Reporter attempted:
-
-```http
-GET /api/reports
-```
-
-Result:
-
-```http
-403 Forbidden
-```
-
-**Passed**
-
----
-
-## Reporter Access to Own Reports
-
-A logged-in Reporter requested:
-
-```http
-GET /api/reports/mine
-```
-
-Only that user's reports were returned.
-
-**Passed**
-
----
-
-## Reporter Attempts Status Update
-
-A normal Reporter attempted:
-
-```http
-PATCH /api/reports/:reportId/status
-```
-
-Result:
-
-```http
-403 Forbidden
-```
-
-**Passed**
-
----
-
-## Unauthenticated Report Submission
-
-A request attempted:
-
-```http
-POST /api/reports
-```
-
-without authentication.
-
-Result:
-
-```http
-401 Unauthorized
-```
-
-**Passed**
-
----
-
-## Authenticated Report Submission
-
-A valid Reporter successfully submitted a report.
-
-**Passed**
-
----
-
-## Identity Spoofing Test
-
-A Reporter attempted to submit another user's identity and the analyst user ID.
-
-The backend ignored the supplied identity information and associated the report with the authenticated session user.
-
-**Passed**
-
----
-
-## Cross-User Isolation Test
-
-Two Reporter accounts were created.
-
-User A could not see User B's reports.
-
-User B could not see User A's reports.
-
-**Passed**
-
----
-
-## Unsafe URL Test
-
-The following URL was submitted:
-
-```text
-javascript:alert('test')
-```
-
-Result:
-
-```http
-400 Bad Request
-```
-
-**Passed**
-
----
-
-## Sensitive OTP Test
-
-A report included:
-
-```text
-My OTP is 483921.
-```
-
-Result:
-
-```http
-400 Bad Request
-```
-
-**Passed**
-
----
-
-## Legitimate OTP Description Test
-
-A report stated:
-
-```text
-The scammer asked me for an OTP,
-but I did not share one.
-```
-
-The report was accepted.
-
-**Passed**
-
----
-
-## Analyst Authentication
-
-The server-provisioned analyst successfully authenticated and received:
-
-```text
-role = analyst
-```
-
-**Passed**
-
----
-
-## Analyst Report Access
-
-The analyst successfully requested:
-
-```http
-GET /api/reports
-```
-
-**Passed**
-
----
-
-## Analyst Attempts Reporter-Only Submission
-
-The analyst attempted:
-
-```http
-POST /api/reports
-```
-
-Result:
-
-```http
-403 Forbidden
-```
-
-**Passed**
-
----
-
-## Invalid Status Manipulation
-
-The analyst attempted:
-
-```json
-{
-  "status": "Approved"
-}
-```
-
-Result:
-
-```http
-400 Bad Request
-```
-
-Only the following values are permitted:
-
-```text
-Pending
-Reviewed
-Suspicious
-```
-
-**Passed**
-
----
-
-## Valid Status Update
-
-The analyst successfully changed a report status.
-
-The Reporter later retrieved the same report and observed the updated status.
-
-**Passed**
-
----
-
-## Oversized Request Test
-
-A request body exceeding 100 KB was submitted.
-
-Result:
-
-```http
-413 Payload Too Large
-```
-
-Response:
-
-```json
-{
-  "success": false,
-  "message": "Request payload is too large."
-}
-```
-
-**Passed**
-
----
-
-## Authentication Rate-Limit Test
-
-Repeated invalid login requests were submitted.
-
-After the configured threshold was reached, the API returned:
-
-```http
-429 Too Many Requests
-```
-
-**Passed**
-
----
-
-## Security Header Test
-
-The backend response headers were inspected manually.
-
-Helmet security headers were present.
-
-**Passed**
-
----
-
-# Security Test Summary
-
-| Test | Expected | Result |
+| Operation | Reporter | Safety Analyst |
 |---|---|---|
-| Unauthenticated protected request | `401` | Passed |
-| Reporter accesses analyst API | `403` | Passed |
-| Reporter retrieves own reports | Allowed | Passed |
-| Reporter modifies report status | `403` | Passed |
-| Unauthenticated report submission | `401` | Passed |
-| Valid Reporter submission | Allowed | Passed |
-| Identity spoofing | Ignored | Passed |
-| Cross-user report access | Prevented | Passed |
-| `javascript:` URL | `400` | Passed |
-| Actual OTP value | `400` | Passed |
-| Safe OTP description | Allowed | Passed |
-| Analyst report access | Allowed | Passed |
-| Analyst uses Reporter endpoint | `403` | Passed |
-| Invalid report status | `400` | Passed |
-| Valid report status | Allowed | Passed |
-| Oversized JSON request | `413` | Passed |
-| Authentication abuse | `429` | Passed |
-| Security headers | Present | Passed |
+| Create report | Allowed | Denied |
+| Retrieve own reports | Allowed | Reporter endpoint denied |
+| Retrieve individual report | Own only | Allowed |
+| Retrieve all reports | Denied | Allowed |
+| Edit/delete submitted report | Own only | Denied |
+| Edit/delete report once review begins | Denied | Denied |
+| Review and resolve report | Denied | Allowed |
 
----
+Role restrictions are enforced at the HTTP filter and service layers. Report ownership comes from the authenticated account retrieved by the backend, not from a reporter ID in a request body. Cross-user report access is rejected as not found (`404`), limiting unnecessary disclosure of record existence. Review transitions are constrained, and reports cannot be modified or removed by their reporter after review starts. A state conflict returns `409`.
 
-# Known Security Limitations
+The public registration DTO does not accept an analyst role, and account creation assigns `REPORTER` server-side. Explicit malicious-role injection and identity-field injection regression tests should be added in a future hardening pass.
 
-Ngao is not yet production-ready.
+## Input validation and handling suspicious content
 
-The following security limitations remain.
+Jakarta Bean Validation enforces field constraints independently of frontend checks. Report validation includes required fields, title and description lengths, incident date constraints, allowed classifications, coherent impact selection and financial details. A valid suspicious URL must use HTTP or HTTPS, have a host and contain no embedded user information. Unsafe protocols such as `javascript:` are rejected. URL validation does not establish that the destination is safe, and the backend does not fetch or scan submitted URLs.
 
-## In-Memory Data Storage
+Users must not submit real passwords, PINs, OTPs, security codes, payment credentials or personal financial data. The earlier Express prototype had credential-pattern detection; equivalent backend detection has not yet been implemented in Spring Boot. The current system must not be represented as a data-loss-prevention solution.
 
-Ngao currently stores data in memory.
+The frontend redesign should keep suspicious URLs as inert text rather than automatically linking them. Treat all incident text as untrusted, avoid unsafe HTML rendering and retest the behaviour on the integrated interface. Evidence uploads are not supported in the current API.
 
-This means data is not persistent and disappears after a server restart.
+## Network, response and configuration security
 
----
+CORS is configured for the specified frontend origin (`CLIENT_ORIGIN`), permits session credentials and includes the CSRF request header. Use an explicit trusted origin. CORS is not a substitute for authentication, authorization or CSRF checks.
 
-## Development Session Store
+Observed Spring Security response headers include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and cache-control restrictions. The previous Helmet-specific header configuration is not a claim about the current application. A production content security policy, HTTPS/HSTS and other deployment-specific headers require separate verification.
 
-The default `express-session` MemoryStore is currently used.
+Errors distinguish invalid data (`400`), unauthenticated requests (`401`), denied access or invalid CSRF (`403`), unavailable records (`404`), state conflicts (`409`) and unexpected errors (`500`). API error handling is designed to avoid returning internal stack traces. General rate limiting, authentication throttling and a dedicated JSON request-size cap have not yet been established in this backend.
 
-This is appropriate for development but should not be used for production.
+### Secrets and database configuration
 
-A production deployment should use a dedicated session store.
+- Keep real credentials in private, ignored environment configuration. `server/.env.example` contains placeholders only.
+- Never commit database passwords, analyst passwords, password hashes, session cookies, API tokens or real incident evidence.
+- Swagger's generated cURL output can reveal passwords and CSRF tokens even if form fields appear masked. Redact it before sharing screenshots or logs. Rotate any credentials that were exposed.
+- The current CI database credentials are disposable test fixtures. Never reuse them for application or production databases.
+- PostgreSQL is persistent, but current development configuration may use an administrative database account and Hibernate schema updates. Use least-privilege accounts, versioned migrations, backups and suitable access controls before production.
+- CI is configured with an isolated PostgreSQL database. Local context tests currently use the configured database; a dedicated local test database is recommended. Never point tests at production data.
+- Swagger is disabled by default and enabled explicitly for local demonstrations. Do not expose interactive documentation in a production environment without assessing its access requirements.
 
----
+## Security testing and evidence
 
-## No Multi-Factor Authentication
+The complete local backend suite passed on 15 December 2026 (25 tests, no failures or errors). This includes 12 DTO validation tests, four mocked service tests, eight MockMvc API security tests and one application context test. The following table distinguishes automated results from manually exercised functionality and pending verification.
 
-Analyst accounts currently authenticate using email and password only.
+| Scenario | Expected | Evidence at this milestone |
+|---|---|---|
+| Public CSRF endpoint | 200 with token | Automated pass; manual pass |
+| Unauthenticated current-account request | 401 | Automated pass |
+| Login without CSRF | 403 | Automated pass |
+| Login with invalid CSRF | 403 | Automated pass |
+| Write using stale post-login token | 403 | Manual pass |
+| Valid reporter and analyst login | 200 | Manual pass |
+| Invalid registration | 400 | Automated pass; short-password manual test |
+| Reporter requests all reports | 403 | Automated pass |
+| Reporter attempts analyst review | 403 | Automated pass |
+| Analyst attempts to submit report | 403 | Automated pass |
+| Reporter retrieves own records | Allowed | Service and manual pass |
+| Second reporter accesses another user's report | 404 | Manual pass |
+| Second reporter deletes another user's report | 404 | Service and manual pass |
+| Reporter deletes resolved report | Conflict | Service test pass |
+| Unsafe URL and inconsistent financial details | 400 | DTO and manual pass |
+| Missing fields / invalid field lengths | 400 | DTO and manual pass |
+| Valid report CRUD | Successful | Manual pass |
+| Analyst starts and resolves investigation | Successful | Manual pass |
+| Logout invalidates session | Session rejected afterwards | Implemented; dedicated verification pending |
+| Invalid investigation transitions | Conflict | Implemented; dedicated verification pending |
+| Credential-pattern detection / rate limiting | Reject unsafe input / abuse | Not implemented in current backend |
 
-A production system should consider multi-factor authentication for privileged accounts.
+Automated service tests use simulated repositories; HTTP security tests use simulated roles and do not prove complete real-account authentication or end-to-end frontend operation. Current results are not an independent audit, penetration test or assurance of vulnerability-free software.
 
----
+Run tests from `server/` with PostgreSQL available and provisioning disabled:
 
-## No Password Recovery
-
-Password-reset and account-recovery workflows have not yet been implemented.
-
----
-
-## No Email Verification
-
-Reporter email ownership is not currently verified.
-
----
-
-## No File Uploads
-
-Evidence attachments are not supported.
-
-Supporting files would require additional controls such as:
-
-- file-type validation;
-- size limits;
-- malware scanning;
-- isolated storage;
-- access control;
-- safe download handling.
-
----
-
-## No Persistent Audit Trail
-
-Ngao currently records basic review information but does not maintain a full immutable history of analyst activity.
-
-A production version may introduce an audit log.
-
----
-
-## Limited Credential Detection
-
-Credential protection currently relies on pattern matching.
-
-It is intended as a protective measure, not a complete data-loss-prevention system.
-
----
-
-## No Automated Threat Intelligence
-
-Ngao does not currently integrate with external threat-intelligence or URL-reputation services.
-
----
-
-## Development HTTP
-
-Local development currently runs using HTTP.
-
-Production deployment should use HTTPS.
-
----
-
-# Production Security Considerations
-
-Before production deployment, the following should be reviewed:
-
-- HTTPS everywhere;
-- secure session cookies;
-- persistent database storage;
-- production session store;
-- secrets-management service;
-- database least-privilege credentials;
-- CSRF risk assessment and protection where required;
-- multi-factor authentication for analysts;
-- password-reset security;
-- verified email addresses;
-- stronger account-abuse controls;
-- secure application logging;
-- monitoring and alerting;
-- vulnerability scanning;
-- dependency monitoring;
-- automated security testing;
-- secure backups;
-- database encryption where appropriate;
-- privacy and data-retention policies;
-- incident-response procedures.
-
----
-
-# Secrets Management
-
-Secrets must never be committed into Git.
-
-Examples include:
-
-```text
-SESSION_SECRET
-ANALYST_PASSWORD
-database passwords
-API keys
-private tokens
+```powershell
+mvn clean verify
 ```
 
-Local secrets should remain inside:
+GitHub Actions backend CI is configured but remote execution is not yet verified. Continuous deployment, automated vulnerability scanning and frontend integration testing are pending.
 
-```text
-.env
-```
+## Known limitations and production hardening
 
-files excluded by `.gitignore`.
+Before processing real incident data, the following require implementation or review:
 
-Repositories should provide placeholder files such as:
+| Area | Required improvement |
+|---|---|
+| Account security | Rate limiting, email verification, secure password recovery, privileged-account MFA and management |
+| Incident privacy | Credential detection, data minimisation, retention and deletion rules, access policies |
+| Investigation accountability | Audit logging, traceable review changes, appropriate evidence handling |
+| Database and sessions | Least privilege, migration management, secure backups, resilient session storage |
+| Network and deployment | HTTPS, secure cookies, production secrets management, appropriate response headers, monitoring |
+| Application assurance | Dependency scanning, automated integration and end-to-end tests, independent security review |
+| Future uploads | File validation, malware scanning, isolated storage and controlled retrieval before enabling attachments |
 
-```text
-.env.example
-```
+No automatic threat intelligence, URL reputation verdicts or forensic determination is provided. An analyst's assessment is preliminary and should not be used as an official accusation or finding.
 
-instead of real credentials.
+## Responsible testing and vulnerability reporting
 
----
+Perform security tests only against systems you own or have explicit permission to test, using fictional accounts and incident data. Do not publish sensitive test artefacts or exploit details in public issues.
 
-# Reporting a Security Issue
+Report suspected vulnerabilities privately to the repository maintainer. Include the affected component, a concise description, reproducible steps using dummy data and the observed impact. A dedicated security contact or private reporting channel should be established before a public production release. Do not send passwords, tokens, session cookies, actual victim data or password hashes.
 
-Ngao is currently an educational project.
+## Disclaimer
 
-If the repository is made public and a security issue is discovered, avoid publishing exploitable details publicly before the issue can be reviewed.
-
-A future production or public release should provide a dedicated security contact address here.
-
-Example:
-
-```text
-security@example.com
-```
-
-Do not send:
-
-- passwords;
-- authentication cookies;
-- private tokens;
-- OTPs;
-- personal financial information;
-- real victim data
-
-when reporting a security issue.
-
----
-
-# Responsible Testing
-
-Security testing should only be performed:
-
-- against systems you own;
-- against environments where you have explicit permission;
-- using dummy or fictional data.
-
-The security tests documented in this project were performed against the local Ngao development environment.
-
----
-
-# Security Philosophy
-
-Ngao follows a simple principle:
-
-```text
-Never trust the client.
-```
-
-The browser may help users interact with the system, but security-sensitive decisions belong on the server.
-
-For example:
-
-```text
-Frontend:
-Hide analyst functionality from Reporters.
-
-Backend:
-Reject Reporter requests to analyst endpoints.
-```
-
-Similarly:
-
-```text
-Frontend:
-Collect report details.
-
-Backend:
-Determine the authenticated user's identity.
-```
-
-The goal is not only to build features that work under normal conditions, but also to consider how those features behave when a user attempts to bypass the intended interface.
-
----
-
-# Current Security Status
-
-```text
-Password hashing                 Implemented
-Server-side sessions             Implemented
-HttpOnly cookies                 Implemented
-Session regeneration             Implemented
-Role-based authorization         Implemented
-User report isolation            Implemented
-Identity spoofing prevention     Implemented
-Server-side validation           Implemented
-Sensitive-data checks            Implemented
-Suspicious URL validation        Implemented
-Safe suspicious URL display      Implemented
-Helmet security headers          Implemented
-CORS restrictions                Implemented
-Authentication rate limiting     Implemented
-General API rate limiting        Implemented
-Request-size limiting            Implemented
-Manual security testing          Completed
-
-Database security                Future phase
-Production session storage       Future phase
-MFA                              Future phase
-Audit trail                      Future phase
-Production HTTPS deployment      Future phase
-```
-
----
-
-# Disclaimer
-
-This document describes security controls implemented in the current Ngao educational prototype.
-
-It does not claim that the application is free from vulnerabilities or suitable for production use without further security review, testing, deployment hardening, and infrastructure controls.
+Ngao is a development-stage academic and portfolio project. Its security controls and tests demonstrate secure engineering concepts but do not establish production readiness. It is not a substitute for law enforcement, financial institutions, official cybercrime reporting or professional digital forensic investigation.

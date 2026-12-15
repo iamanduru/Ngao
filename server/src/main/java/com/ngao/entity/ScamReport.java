@@ -1,11 +1,13 @@
 package com.ngao.entity;
 
 import com.ngao.enums.AssessmentOutcome;
+import com.ngao.enums.ImpactType;
 import com.ngao.enums.PaymentMethod;
 import com.ngao.enums.PlatformType;
 import com.ngao.enums.ReportStatus;
 import com.ngao.enums.ScamCategory;
 import com.ngao.enums.WarningSign;
+
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -24,8 +26,7 @@ public class ScamReport {
     private UUID id;
 
 
-    //Report Ownership
-
+    //Report ownership
     @ManyToOne(
             fetch = FetchType.LAZY,
             optional = false
@@ -40,7 +41,7 @@ public class ScamReport {
     private UserAccount reporter;
 
 
-    //Basic Report information
+    //Basic report information
 
     @Column(
             nullable = false,
@@ -86,13 +87,40 @@ public class ScamReport {
     private String suspiciousUrl;
 
 
-    @Column(
-            name = "incident_date"
-    )
+    @Column(name = "incident_date")
     private LocalDate incidentDate;
 
 
-    //Financial Loss Information
+    //Incident impact information
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(
+            name = "scam_report_impacts",
+            joinColumns = @JoinColumn(
+                    name = "report_id",
+                    nullable = false
+            ),
+            foreignKey = @ForeignKey(
+                    name = "fk_impacts_report"
+            ),
+            uniqueConstraints = @UniqueConstraint(
+                    name = "uk_report_impact",
+                    columnNames = {
+                            "report_id",
+                            "impact_type"
+                    }
+            )
+    )
+    @Enumerated(EnumType.STRING)
+    @Column(
+            name = "impact_type",
+            nullable = false,
+            length = 50
+    )
+    private Set<ImpactType> impactTypes = new HashSet<>();
+
+
+    //Financial loss information
 
     @Column(
             name = "financial_loss_occurred",
@@ -109,9 +137,7 @@ public class ScamReport {
     private BigDecimal amountLost;
 
 
-    @Column(
-            length = 3
-    )
+    @Column(length = 3)
     private String currency;
 
 
@@ -123,16 +149,24 @@ public class ScamReport {
     private PaymentMethod paymentMethod;
 
 
-    //Warning Signs
+    //Warning signs information
 
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(
             name = "scam_report_warning_signs",
             joinColumns = @JoinColumn(
-                    name = "report_id"
+                    name = "report_id",
+                    nullable = false
             ),
             foreignKey = @ForeignKey(
                     name = "fk_warning_signs_report"
+            ),
+            uniqueConstraints = @UniqueConstraint(
+                    name = "uk_report_warning_sign",
+                    columnNames = {
+                            "report_id",
+                            "warning_sign"
+                    }
             )
     )
     @Enumerated(EnumType.STRING)
@@ -141,19 +175,17 @@ public class ScamReport {
             nullable = false,
             length = 50
     )
-    private Set<WarningSign> warningSigns =
-            new HashSet<>();
+    private Set<WarningSign> warningSigns = new HashSet<>();
 
 
-    //Review workflow
+    //Review workflow information
 
     @Enumerated(EnumType.STRING)
     @Column(
             nullable = false,
             length = 30
     )
-    private ReportStatus status =
-            ReportStatus.SUBMITTED;
+    private ReportStatus status = ReportStatus.SUBMITTED;
 
 
     @Enumerated(EnumType.STRING)
@@ -176,9 +208,7 @@ public class ScamReport {
     private UserAccount reviewedBy;
 
 
-    @Column(
-            name = "reviewed_at"
-    )
+    @Column(name = "reviewed_at")
     private LocalDateTime reviewedAt;
 
 
@@ -199,26 +229,41 @@ public class ScamReport {
     private LocalDateTime updatedAt;
 
 
-    //Constructor
+    //Constructors
 
     protected ScamReport() {
     }
 
 
-    //Entity lifecycle
+    public ScamReport(
+            UserAccount reporter,
+            String title,
+            String description,
+            ScamCategory category,
+            PlatformType platform
+    ) {
+
+        this.reporter = reporter;
+        this.title = title;
+        this.description = description;
+        this.category = category;
+        this.platform = platform;
+
+    }
+
+
+    //Entity Lifecycle Callbacks
 
     @PrePersist
     protected void onCreate() {
 
-        LocalDateTime now =
-                LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now();
 
         this.createdAt = now;
         this.updatedAt = now;
 
         if (this.status == null) {
-            this.status =
-                    ReportStatus.SUBMITTED;
+            this.status = ReportStatus.SUBMITTED;
         }
 
         if (this.assessmentOutcome == null) {
@@ -226,320 +271,287 @@ public class ScamReport {
                     AssessmentOutcome.NOT_ASSESSED;
         }
 
+        synchronizeFinancialImpact();
+
     }
 
 
     @PreUpdate
     protected void onUpdate() {
 
-        this.updatedAt =
-                LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now();
+
+        synchronizeFinancialImpact();
 
     }
 
 
-    // Getters and setters
+    //Financial loss synchronization logic
+
+    private void synchronizeFinancialImpact() {
+
+        this.financialLossOccurred =
+                this.impactTypes.contains(
+                        ImpactType.FINANCIAL_LOSS
+                );
+
+        if (!this.financialLossOccurred) {
+
+            this.amountLost = null;
+            this.currency = null;
+            this.paymentMethod = null;
+
+        }
+
+    }
+
+
+    //Getters and Setters
 
     public UUID getId() {
-
         return id;
-
     }
 
 
     public UserAccount getReporter() {
-
         return reporter;
-
     }
 
 
-    public void setReporter(
-            UserAccount reporter
-    ) {
-
+    public void setReporter(UserAccount reporter) {
         this.reporter = reporter;
-
     }
 
 
     public String getTitle() {
-
         return title;
-
     }
 
 
-    public void setTitle(
-            String title
-    ) {
-
+    public void setTitle(String title) {
         this.title = title;
-
     }
 
 
     public String getDescription() {
-
         return description;
-
     }
 
 
-    public void setDescription(
-            String description
-    ) {
-
+    public void setDescription(String description) {
         this.description = description;
-
     }
 
 
     public ScamCategory getCategory() {
-
         return category;
-
     }
 
 
-    public void setCategory(
-            ScamCategory category
-    ) {
-
+    public void setCategory(ScamCategory category) {
         this.category = category;
-
     }
 
 
     public PlatformType getPlatform() {
-
         return platform;
-
     }
 
 
-    public void setPlatform(
-            PlatformType platform
-    ) {
-
+    public void setPlatform(PlatformType platform) {
         this.platform = platform;
-
     }
 
 
     public String getSenderOrSource() {
-
         return senderOrSource;
-
     }
 
 
-    public void setSenderOrSource(
-            String senderOrSource
-    ) {
-
-        this.senderOrSource =
-                senderOrSource;
-
+    public void setSenderOrSource(String senderOrSource) {
+        this.senderOrSource = senderOrSource;
     }
 
 
     public String getSuspiciousUrl() {
-
         return suspiciousUrl;
-
     }
 
 
-    public void setSuspiciousUrl(
-            String suspiciousUrl
-    ) {
-
-        this.suspiciousUrl =
-                suspiciousUrl;
-
+    public void setSuspiciousUrl(String suspiciousUrl) {
+        this.suspiciousUrl = suspiciousUrl;
     }
 
 
     public LocalDate getIncidentDate() {
-
         return incidentDate;
+    }
+
+
+    public void setIncidentDate(LocalDate incidentDate) {
+        this.incidentDate = incidentDate;
+    }
+
+
+    //Incident impact information getters and setters
+
+    public Set<ImpactType> getImpactTypes() {
+
+        return Set.copyOf(impactTypes);
 
     }
 
 
-    public void setIncidentDate(
-            LocalDate incidentDate
-    ) {
+    public void setImpactTypes(Set<ImpactType> impactTypes) {
 
-        this.incidentDate =
-                incidentDate;
+        Set<ImpactType> newImpacts =
+                impactTypes == null
+                        ? new HashSet<>()
+                        : new HashSet<>(impactTypes);
+
+        if (newImpacts.contains(null)) {
+            throw new IllegalArgumentException(
+                    "Impact types cannot contain null values."
+            );
+        }
+
+        if (newImpacts.size() > 1 &&
+                (newImpacts.contains(ImpactType.NO_CONFIRMED_HARM)
+                        || newImpacts.contains(ImpactType.UNKNOWN))) {
+
+            throw new IllegalArgumentException(
+                    "NO_CONFIRMED_HARM and UNKNOWN cannot be " +
+                    "combined with other impact types."
+            );
+
+        }
+
+        this.impactTypes.clear();
+        this.impactTypes.addAll(newImpacts);
+
+        synchronizeFinancialImpact();
 
     }
 
+
+    //Financial loss information getters and setters
 
     public boolean isFinancialLossOccurred() {
-
         return financialLossOccurred;
-
-    }
-
-
-    public void setFinancialLossOccurred(
-            boolean financialLossOccurred
-    ) {
-
-        this.financialLossOccurred =
-                financialLossOccurred;
-
     }
 
 
     public BigDecimal getAmountLost() {
-
         return amountLost;
-
     }
 
 
-    public void setAmountLost(
-            BigDecimal amountLost
-    ) {
-
-        this.amountLost =
-                amountLost;
-
+    public void setAmountLost(BigDecimal amountLost) {
+        this.amountLost = amountLost;
     }
 
 
     public String getCurrency() {
-
         return currency;
-
     }
 
 
-    public void setCurrency(
-            String currency
-    ) {
-
+    public void setCurrency(String currency) {
         this.currency = currency;
-
     }
 
 
     public PaymentMethod getPaymentMethod() {
-
         return paymentMethod;
-
     }
 
 
-    public void setPaymentMethod(
-            PaymentMethod paymentMethod
-    ) {
-
-        this.paymentMethod =
-                paymentMethod;
-
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
     }
 
+
+    //Warning signs information getters and setters
 
     public Set<WarningSign> getWarningSigns() {
 
-        return warningSigns;
+        return Set.copyOf(warningSigns);
 
     }
 
 
-    public void setWarningSigns(
-            Set<WarningSign> warningSigns
-    ) {
+    public void setWarningSigns(Set<WarningSign> warningSigns) {
 
-        this.warningSigns =
-                warningSigns;
+        Set<WarningSign> newWarningSigns =
+                warningSigns == null
+                        ? new HashSet<>()
+                        : new HashSet<>(warningSigns);
+
+        if (newWarningSigns.contains(null)) {
+            throw new IllegalArgumentException(
+                    "Warning signs cannot contain null values."
+            );
+        }
+
+        this.warningSigns.clear();
+        this.warningSigns.addAll(newWarningSigns);
 
     }
 
+
+    //Review workflow information getters and setters
 
     public ReportStatus getStatus() {
-
         return status;
-
     }
 
 
-    public void setStatus(
-            ReportStatus status
-    ) {
-
+    public void setStatus(ReportStatus status) {
         this.status = status;
-
     }
 
 
     public AssessmentOutcome getAssessmentOutcome() {
-
         return assessmentOutcome;
-
     }
 
 
     public void setAssessmentOutcome(
             AssessmentOutcome assessmentOutcome
     ) {
-
-        this.assessmentOutcome =
-                assessmentOutcome;
-
+        this.assessmentOutcome = assessmentOutcome;
     }
 
 
     public UserAccount getReviewedBy() {
-
         return reviewedBy;
-
     }
 
 
-    public void setReviewedBy(
-            UserAccount reviewedBy
-    ) {
-
-        this.reviewedBy =
-                reviewedBy;
-
+    public void setReviewedBy(UserAccount reviewedBy) {
+        this.reviewedBy = reviewedBy;
     }
 
 
     public LocalDateTime getReviewedAt() {
-
         return reviewedAt;
-
     }
 
 
-    public void setReviewedAt(
-            LocalDateTime reviewedAt
-    ) {
-
-        this.reviewedAt =
-                reviewedAt;
-
+    public void setReviewedAt(LocalDateTime reviewedAt) {
+        this.reviewedAt = reviewedAt;
     }
 
+
+    //Timestamps getters
 
     public LocalDateTime getCreatedAt() {
-
         return createdAt;
-
     }
 
 
     public LocalDateTime getUpdatedAt() {
-
         return updatedAt;
-
     }
 
 }
