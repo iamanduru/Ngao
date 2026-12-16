@@ -1,4 +1,4 @@
-import "./FormField.css";
+import { CircleAlert } from "lucide-react";
 
 
 function FormField({
@@ -11,33 +11,52 @@ function FormField({
 
     return (
 
-        <div className="form-field">
+        <div className="form-field mb-4 flex min-w-0 flex-col gap-2">
 
-            <label htmlFor={name}>
+            <label
+                htmlFor={name}
+                className="text-sm font-semibold text-ink-strong"
+            >
+
                 {label}
+
             </label>
 
 
             {children}
 
 
-            {helpText && !error && (
+            {helpText && (
 
-                <small className="field-help">
+                <div
+                    id={`${name}-help`}
+                    className="text-xs leading-relaxed text-ink-muted"
+                >
+
                     {helpText}
-                </small>
+
+                </div>
 
             )}
 
 
             {error && (
 
-                <p
-                    className="field-error"
+                <div
+                    id={`${name}-error`}
+                    className="flex items-start gap-2 text-xs font-medium leading-relaxed text-danger"
                     role="alert"
                 >
-                    {error}
-                </p>
+
+                    <CircleAlert
+                        size={15}
+                        className="mt-0.5 shrink-0"
+                        aria-hidden="true"
+                    />
+
+                    <span>{error}</span>
+
+                </div>
 
             )}
 

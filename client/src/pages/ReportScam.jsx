@@ -1,69 +1,310 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 
 import { Link } from "react-router-dom";
+
+import {
+    ArrowLeft,
+    ArrowRight,
+    ArrowUpRight,
+    FileText,
+    LockKeyhole,
+    Link2Off,
+    Info,
+    CircleCheck,
+    Plus,
+    CircleHelp
+} from "lucide-react";
 
 import ReportForm from "../components/reports/ReportForm.jsx";
 
 import { apiRequest } from "../services/api.js";
 
-import "./ReportScam.css";
 
+/* =========================================
+   CONTEXTUAL SAFETY GUIDANCE
+========================================= */
+
+const safetyTips = [
+    {
+        title: "Keep credentials private.",
+        description:
+            "Never include passwords, PINs, OTPs or security codes in your report.",
+        icon: LockKeyhole
+    },
+    {
+        title: "Avoid further interaction.",
+        description:
+            "Do not open suspicious links or attachments simply to collect more information.",
+        icon: Link2Off
+    },
+    {
+        title: "Provide accurate details.",
+        description:
+            "Describe what happened without guessing financial losses or assuming an account was compromised.",
+        icon: FileText
+    }
+];
+
+
+function SafetyPanel() {
+
+    return (
+
+        <aside className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-6 xl:self-start">
+
+
+            {/* MAIN GUIDANCE */}
+
+            <section className="relative isolate overflow-hidden rounded-section bg-[#101B2B] p-6">
+
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#a8c7ff08_1px,transparent_1px),linear-gradient(to_bottom,#a8c7ff08_1px,transparent_1px)] bg-size-[32px_32px]"
+                />
+
+                <div className="relative z-10 flex flex-col gap-6">
+
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#A8C7FF]">
+
+                        Before you submit
+
+                    </p>
+
+                    <h2 className="m-0! text-2xl font-medium leading-tight! tracking-tight text-white!">
+
+                        Protect your information.
+
+                    </h2>
+
+                    {safetyTips.map(tip => {
+
+                        const Icon = tip.icon;
+
+                        return (
+
+                            <div
+                                key={tip.title}
+                                className="flex items-start gap-3"
+                            >
+
+                                <Icon
+                                    size={19}
+                                    strokeWidth={1.6}
+                                    className="mt-0.5 shrink-0 text-[#A8C7FF]"
+                                    aria-hidden="true"
+                                />
+
+                                <div className="flex flex-col gap-2">
+
+                                    <h3 className="m-0! text-sm font-semibold text-white!">
+
+                                        {tip.title}
+
+                                    </h3>
+
+                                    <p className="text-xs leading-relaxed text-slate-300">
+
+                                        {tip.description}
+
+                                    </p>
+
+                                </div>
+
+                            </div>
+
+                        );
+
+                    })}
+
+                </div>
+
+            </section>
+
+
+            {/* HELP */}
+
+            <section className="flex flex-col gap-4 rounded-section bg-panel p-6">
+
+                <CircleHelp
+                    size={23}
+                    strokeWidth={1.6}
+                    className="text-brand"
+                    aria-hidden="true"
+                />
+
+                <h2 className="m-0! text-lg font-semibold">
+
+                    Not sure what to report?
+
+                </h2>
+
+                <p className="text-sm leading-relaxed text-ink-muted">
+
+                    Find guidance on reporting incidents,
+                    recognising warning signs and understanding
+                    assessment outcomes.
+
+                </p>
+
+                <Link
+                    to="/contact"
+                    className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand! no-underline hover:underline"
+                >
+
+                    Visit the Help Centre
+
+                    <ArrowUpRight size={15} aria-hidden="true" />
+
+                </Link>
+
+            </section>
+
+
+            {/* PROJECT LIMITATION */}
+
+            <div className="flex items-start gap-3 px-2">
+
+                <Info
+                    size={17}
+                    className="mt-0.5 shrink-0 text-ink-muted"
+                    aria-hidden="true"
+                />
+
+                <p className="text-xs leading-relaxed text-ink-muted">
+
+                    Ngao is an academic prototype. Use fictional
+                    information for testing. The platform does
+                    not replace official cybercrime reporting
+                    or emergency response services.
+
+                </p>
+
+            </div>
+
+        </aside>
+
+    );
+
+}
+
+
+/* =========================================
+   REPORT SUBMISSION SUCCESS
+========================================= */
+
+function SubmissionSuccess({
+    reportId,
+    onStartAnother
+}) {
+
+    return (
+
+        <section
+            role="status"
+            className="flex flex-col items-center gap-6 rounded-section bg-panel px-6 py-14 text-center shadow-control sm:px-10 sm:py-20"
+        >
+
+            <div className="flex size-20 items-center justify-center rounded-full bg-success-soft text-success">
+
+                <CircleCheck
+                    size={40}
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                />
+
+            </div>
+
+            <h2 className="m-0! text-3xl font-semibold tracking-tight">
+
+                Report submitted successfully.
+
+            </h2>
+
+            <p className="max-w-md text-sm leading-relaxed text-ink-muted">
+
+                Your report has been recorded. You can follow
+                its status and view any subsequent assessment
+                through your dashboard.
+
+            </p>
+
+            <div className="flex w-full max-w-md flex-col gap-2 rounded-card bg-canvas p-5">
+
+                <span className="text-xs font-semibold text-ink-muted">
+
+                    Report reference
+
+                </span>
+
+                <code className="break-all text-sm text-ink-strong">
+
+                    {reportId}
+
+                </code>
+
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-3">
+
+                <Link
+                    to="/dashboard"
+                    className="inline-flex min-h-12 items-center justify-center gap-3 rounded-control bg-brand px-6 py-3 text-sm font-semibold text-white! no-underline hover:bg-brand-dark"
+                >
+
+                    View my reports
+
+                    <ArrowRight size={18} aria-hidden="true" />
+
+                </Link>
+
+                <button
+                    type="button"
+                    onClick={onStartAnother}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-control border border-solid border-line-strong bg-panel px-5 py-3 text-sm font-semibold text-ink hover:bg-panel-muted"
+                >
+
+                    <Plus size={17} aria-hidden="true" />
+
+                    Report another incident
+
+                </button>
+
+            </div>
+
+        </section>
+
+    );
+
+}
+
+
+/* =========================================
+   REPORT SCAM PAGE
+========================================= */
 
 function ReportScam() {
 
-    const [submitMessage, setSubmitMessage] =
-        useState("");
-
-    const [submitError, setSubmitError] =
-        useState("");
+    const [submitError, setSubmitError] = useState("");
 
     const [submittedReportId, setSubmittedReportId] =
         useState("");
 
 
-    /* =====================================
-       SUBMIT REPORT TO SPRING BOOT
-    ===================================== */
-
     async function handleSave(payload) {
 
-        setSubmitMessage("");
-
         setSubmitError("");
-
-        setSubmittedReportId("");
-
 
         try {
 
             const createdReport = await apiRequest(
-
                 "/reports",
-
                 {
-
                     method: "POST",
-
                     body: payload
-
                 }
-
             );
 
-
-            setSubmitMessage(
-
-                "Your report has been submitted successfully."
-
-            );
-
-
-            setSubmittedReportId(
-
-                createdReport.id
-
-            );
-
+            setSubmittedReportId(createdReport.id);
 
             return true;
 
@@ -72,31 +313,23 @@ function ReportScam() {
             if (error.status === 401) {
 
                 setSubmitError(
-
                     "Your session has expired. Please sign in again."
-
                 );
 
             } else if (error.status === 403) {
 
                 setSubmitError(
-
-                    "You are not authorised to submit this report. Check your session and try again."
-
+                    "Unable to submit this report. Verify your account session and try again."
                 );
 
             } else {
 
                 setSubmitError(
-
                     error.message ||
-
                     "Unable to submit the report. Please try again."
-
                 );
 
             }
-
 
             return false;
 
@@ -105,259 +338,83 @@ function ReportScam() {
     }
 
 
+    function startAnotherReport() {
+
+        setSubmitError("");
+
+        setSubmittedReportId("");
+
+    }
+
+
     return (
 
-        <main>
+        <main className="mx-auto max-w-app px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
 
-            <div className="container">
 
+            {/* BACK NAVIGATION */}
 
-                {/* =================================
-                    PAGE INTRODUCTION
-                ================================= */}
+            <Link
+                to="/dashboard"
+                className="mb-7 inline-flex min-h-10 items-center gap-2 text-sm font-medium text-ink-muted! no-underline hover:text-brand!"
+            >
 
-                <section className="report-page-intro animate-fade-up">
+                <ArrowLeft size={17} aria-hidden="true" />
 
-                    <p className="eyebrow">
+                Back to dashboard
 
-                        REPORT SUSPICIOUS ACTIVITY
+            </Link>
 
-                    </p>
 
-                    <h1>
+            {/* PAGE HEADING */}
 
-                        Tell us what happened.
+            <header className="mb-9 flex flex-col gap-4">
 
-                    </h1>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">
 
-                    <p>
+                    Report an incident
 
-                        Document suspected scams,
-                        phishing attempts and other
-                        suspicious digital interactions.
-                        You can submit a report even
-                        when no financial loss has occurred.
+                </p>
 
-                    </p>
+                <h1 className="m-0! text-[clamp(2rem,4vw,3rem)] font-semibold leading-tight! tracking-tight">
 
-                </section>
+                    Tell us what happened.
 
+                </h1>
 
-                <section className="report-layout">
+                <p className="max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
 
+                    Document the suspicious digital activity
+                    you encountered. Provide the information
+                    you have, even if no financial loss or
+                    confirmed harm has occurred.
 
-                    {/* =============================
-                        REUSABLE REPORT FORM
-                    ============================= */}
+                </p>
 
-                    <div className="report-form-card">
+            </header>
 
-                        <ReportForm
 
-                            onSave={handleSave}
+            {/* REPORTING WORKSPACE */}
 
-                            submitError={submitError}
+            <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_280px]">
 
-                            submitMessage={submitMessage}
+                {submittedReportId ? (
 
-                            submittedReportId={submittedReportId}
+                    <SubmissionSuccess
+                        reportId={submittedReportId}
+                        onStartAnother={startAnotherReport}
+                    />
 
-                        />
+                ) : (
 
+                    <ReportForm
+                        onSave={handleSave}
+                        submitError={submitError}
+                    />
 
-                        {submittedReportId && (
+                )}
 
-                            <p>
-
-                                <Link to="/dashboard">
-
-                                    View your submitted reports
-
-                                </Link>
-
-                            </p>
-
-                        )}
-
-                    </div>
-
-
-                    {/* =============================
-                        SAFETY INFORMATION
-                    ============================= */}
-
-                    <aside className="report-safety-panel">
-
-                        <p className="eyebrow">
-
-                            BEFORE YOU SUBMIT
-
-                        </p>
-
-                        <h2>
-
-                            Protect your information.
-
-                        </h2>
-
-
-                        <div className="safety-item">
-
-                            <span>01</span>
-
-                            <div>
-
-                                <h3>
-
-                                    Never share credentials
-
-                                </h3>
-
-                                <p>
-
-                                    Ngao does not need
-                                    your passwords, PINs,
-                                    OTPs or security codes.
-
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        <div className="safety-item">
-
-                            <span>02</span>
-
-                            <div>
-
-                                <h3>
-
-                                    Do not interact further
-
-                                </h3>
-
-                                <p>
-
-                                    Do not respond to
-                                    suspicious messages
-                                    simply to collect more
-                                    information.
-
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        <div className="safety-item">
-
-                            <span>03</span>
-
-                            <div>
-
-                                <h3>
-
-                                    Avoid suspicious links
-
-                                </h3>
-
-                                <p>
-
-                                    Do not open unknown
-                                    links or attachments
-                                    while preparing a report.
-
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        <div className="safety-item">
-
-                            <span>04</span>
-
-                            <div>
-
-                                <h3>
-
-                                    Preserve useful information
-
-                                </h3>
-
-                                <p>
-
-                                    Keep relevant incident
-                                    details such as the platform,
-                                    sender and message context,
-                                    without exposing sensitive
-                                    account information.
-
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        <div className="safety-item">
-
-                            <span>05</span>
-
-                            <div>
-
-                                <h3>
-
-                                    Report actual harm
-
-                                </h3>
-
-                                <p>
-
-                                    Describe confirmed impacts
-                                    accurately. Do not invent
-                                    financial losses or assume
-                                    an account was compromised.
-
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        <div className="safety-item">
-
-                            <span>06</span>
-
-                            <div>
-
-                                <h3>
-
-                                    Academic prototype
-
-                                </h3>
-
-                                <p>
-
-                                    Use fictional information
-                                    for testing. Ngao does not
-                                    replace official cybercrime
-                                    reporting services.
-
-                                </p>
-
-                            </div>
-
-                        </div>
-
-                    </aside>
-
-                </section>
+                <SafetyPanel />
 
             </div>
 

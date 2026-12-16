@@ -1,0 +1,200 @@
+<svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="1000"
+    height="850"
+    viewBox="0 0 1000 850"
+    fill="none"
+>
+
+    <defs>
+
+        <!-- Mathematical background grid -->
+
+        <pattern
+            id="grid"
+            width="36"
+            height="36"
+            patternUnits="userSpaceOnUse"
+        >
+            <path
+                d="M36 0H0V36"
+                stroke="#A8C7FF"
+                stroke-width="0.6"
+                stroke-opacity="0.09"
+            />
+        </pattern>
+
+
+        <!-- Signal gradient -->
+
+        <linearGradient
+            id="signal"
+            x1="-300"
+            y1="-300"
+            x2="300"
+            y2="300"
+            gradientUnits="userSpaceOnUse"
+        >
+
+            <stop
+                offset="0"
+                stop-color="#466A9C"
+            />
+
+            <stop
+                offset="0.48"
+                stop-color="#A8C7FF"
+            />
+
+            <stop
+                offset="1"
+                stop-color="#4274BF"
+            />
+
+        </linearGradient>
+
+
+        <!-- Original organic contour -->
+
+        <path
+            id="contour"
+            d="
+                M -170 -30
+                C -180 -155 -45 -200 55 -142
+                C 155 -90 212 -100 224 8
+                C 238 123 122 181 23 147
+                C -79 110 -161 109 -170 -30
+                Z
+            "
+        />
+
+
+        <!-- Ambient illumination -->
+
+        <radialGradient id="glow">
+
+            <stop
+                offset="0"
+                stop-color="#487ED0"
+                stop-opacity="0.22"
+            />
+
+            <stop
+                offset="1"
+                stop-color="#487ED0"
+                stop-opacity="0"
+            />
+
+        </radialGradient>
+
+    </defs>
+
+
+    <!-- Grid texture -->
+
+    <rect
+        width="1000"
+        height="850"
+        fill="url(#grid)"
+    />
+
+
+    <!-- Ambient light -->
+
+    <ellipse
+        cx="580"
+        cy="420"
+        rx="440"
+        ry="390"
+        fill="url(#glow)"
+    />
+
+
+    <!-- NGAO signature contours -->
+
+    <g
+        transform="translate(560 420)"
+        stroke="url(#signal)"
+        stroke-width="1"
+    >
+
+        <use href="#contour" transform="rotate(-30) scale(0.22)" opacity="0.95"/>
+        <use href="#contour" transform="rotate(-27) scale(0.32)" opacity="0.90"/>
+        <use href="#contour" transform="rotate(-24) scale(0.42)" opacity="0.86"/>
+        <use href="#contour" transform="rotate(-21) scale(0.52)" opacity="0.82"/>
+        <use href="#contour" transform="rotate(-18) scale(0.62)" opacity="0.78"/>
+        <use href="#contour" transform="rotate(-15) scale(0.72)" opacity="0.74"/>
+        <use href="#contour" transform="rotate(-12) scale(0.82)" opacity="0.70"/>
+        <use href="#contour" transform="rotate(-9) scale(0.92)" opacity="0.66"/>
+        <use href="#contour" transform="rotate(-6) scale(1.02)" opacity="0.62"/>
+        <use href="#contour" transform="rotate(-3) scale(1.12)" opacity="0.58"/>
+        <use href="#contour" transform="rotate(0) scale(1.22)" opacity="0.54"/>
+        <use href="#contour" transform="rotate(3) scale(1.32)" opacity="0.50"/>
+        <use href="#contour" transform="rotate(6) scale(1.42)" opacity="0.46"/>
+        <use href="#contour" transform="rotate(9) scale(1.52)" opacity="0.42"/>
+        <use href="#contour" transform="rotate(12) scale(1.62)" opacity="0.38"/>
+        <use href="#contour" transform="rotate(15) scale(1.72)" opacity="0.34"/>
+        <use href="#contour" transform="rotate(18) scale(1.82)" opacity="0.30"/>
+        <use href="#contour" transform="rotate(21) scale(1.92)" opacity="0.26"/>
+        <use href="#contour" transform="rotate(24) scale(2.02)" opacity="0.22"/>
+        <use href="#contour" transform="rotate(27) scale(2.12)" opacity="0.18"/>
+
+    </g>
+
+
+    <!-- Signal trajectories -->
+
+    <g
+        stroke="#A8C7FF"
+        stroke-opacity="0.48"
+        stroke-width="1"
+        stroke-dasharray="3 9"
+    >
+
+        <path d="M100 750 Q320 620 420 520 T560 420 T750 230 L1000 100"/>
+
+        <path d="M200 0 Q350 200 560 420 T950 760"/>
+
+        <path d="M0 440 Q280 390 560 420 T1000 510"/>
+
+    </g>
+
+
+    <!-- Signal observation points -->
+
+    <g fill="#B8D4FF">
+
+        <circle cx="420" cy="520" r="13" opacity="0.10"/>
+        <circle cx="420" cy="520" r="6" opacity="0.25"/>
+        <circle cx="420" cy="520" r="3"/>
+
+        <circle cx="560" cy="420" r="20" opacity="0.08"/>
+        <circle cx="560" cy="420" r="10" opacity="0.18"/>
+        <circle cx="560" cy="420" r="4"/>
+
+        <circle cx="750" cy="230" r="13" opacity="0.10"/>
+        <circle cx="750" cy="230" r="6" opacity="0.25"/>
+        <circle cx="750" cy="230" r="3"/>
+
+    </g>
+
+
+    <!-- Technical registration marks -->
+
+    <g
+        stroke="#A8C7FF"
+        stroke-opacity="0.30"
+        stroke-width="1"
+    >
+
+        <path d="M140 140h20 M150 130v20"/>
+
+        <path d="M830 110h20 M840 100v20"/>
+
+        <path d="M870 690h20 M880 680v20"/>
+
+        <path d="M230 720h20 M240 710v20"/>
+
+    </g>
+
+</svg>

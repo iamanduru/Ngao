@@ -1,19 +1,51 @@
-import { Route, Routes } from "react-router-dom";
+import {
+    Route,
+    Routes
+} from "react-router-dom";
 
-import Navbar from "./components/layout/Navbar.jsx";
-import Footer from "./components/layout/Footer.jsx";
-import ProtectedRoute from "./components/auth/ProtectedRoute.jsx";
+import PublicLayout from
+    "./components/layout/PublicLayout.jsx";
+
+import WorkspaceLayout from
+    "./components/layout/WorkspaceLayout.jsx";
+
+import ProtectedRoute from
+    "./components/auth/ProtectedRoute.jsx";
+
+
+/* =========================================
+   PUBLIC PAGES
+========================================= */
 
 import Home from "./pages/Home.jsx";
+
 import About from "./pages/About.jsx";
+
 import Contact from "./pages/Contact.jsx";
-import ReportScam from "./pages/ReportScam.jsx";
-import UserLogin from "./pages/UserLogin.jsx";
-import UserRegister from "./pages/UserRegister.jsx";
-import UserDashboard from "./pages/UserDashboard.jsx";
-import AnalystLogin from "./pages/AnalystLogin.jsx";
-import AnalystDashboard from "./pages/AnalystDashboard.jsx";
+
 import NotFound from "./pages/NotFound.jsx";
+
+
+/* =========================================
+   AUTHENTICATION PAGES
+========================================= */
+
+import UserLogin from "./pages/UserLogin.jsx";
+
+import UserRegister from "./pages/UserRegister.jsx";
+
+import AnalystLogin from "./pages/AnalystLogin.jsx";
+
+
+/* =========================================
+   WORKSPACE PAGES
+========================================= */
+
+import ReportScam from "./pages/ReportScam.jsx";
+
+import UserDashboard from "./pages/UserDashboard.jsx";
+
+import AnalystDashboard from "./pages/AnalystDashboard.jsx";
 
 
 function App() {
@@ -28,25 +60,20 @@ function App() {
                 href="#main-content"
                 className="skip-link"
             >
+
                 Skip to main content
+
             </a>
 
 
-            {/* NAVIGATION */}
-
-            <Navbar />
+            <Routes>
 
 
-            {/* APPLICATION ROUTES */}
+                {/* =================================
+                    PUBLIC WEBSITE
+                ================================= */}
 
-            <div
-                id="main-content"
-                tabIndex="-1"
-            >
-
-                <Routes>
-
-                    {/* PUBLIC ROUTES */}
+                <Route element={<PublicLayout />}>
 
                     <Route
                         path="/"
@@ -77,41 +104,6 @@ function App() {
                     />
 
 
-                    {/* REPORTER PROTECTED ROUTES */}
-
-                    <Route
-                        path="/report"
-                        element={
-
-                            <ProtectedRoute
-                                allowedRoles={["REPORTER"]}
-                                redirectTo="/login"
-                            >
-
-                                <ReportScam />
-
-                            </ProtectedRoute>
-
-                        }
-                    />
-
-                    <Route
-                        path="/dashboard"
-                        element={
-
-                            <ProtectedRoute
-                                allowedRoles={["REPORTER"]}
-                                redirectTo="/login"
-                            >
-
-                                <UserDashboard />
-
-                            </ProtectedRoute>
-
-                        }
-                    />
-
-
                     {/* ANALYST AUTHENTICATION */}
 
                     <Route
@@ -120,40 +112,75 @@ function App() {
                     />
 
 
-                    {/* ANALYST PROTECTED ROUTES */}
-
-                    <Route
-                        path="/analyst/dashboard"
-                        element={
-
-                            <ProtectedRoute
-                                allowedRoles={["ANALYST"]}
-                                redirectTo="/analyst/login"
-                            >
-
-                                <AnalystDashboard />
-
-                            </ProtectedRoute>
-
-                        }
-                    />
-
-
-                    {/* PAGE NOT FOUND */}
+                    {/* NOT FOUND */}
 
                     <Route
                         path="*"
                         element={<NotFound />}
                     />
 
-                </Routes>
-
-            </div>
+                </Route>
 
 
-            {/* FOOTER */}
+                {/* =================================
+                    REPORTER WORKSPACE
+                ================================= */}
 
-            <Footer />
+                <Route
+                    element={
+
+                        <ProtectedRoute
+                            allowedRoles={["REPORTER"]}
+                            redirectTo="/login"
+                        >
+
+                            <WorkspaceLayout />
+
+                        </ProtectedRoute>
+
+                    }
+                >
+
+                    <Route
+                        path="/dashboard"
+                        element={<UserDashboard />}
+                    />
+
+                    <Route
+                        path="/report"
+                        element={<ReportScam />}
+                    />
+
+                </Route>
+
+
+                {/* =================================
+                    ANALYST WORKSPACE
+                ================================= */}
+
+                <Route
+                    element={
+
+                        <ProtectedRoute
+                            allowedRoles={["ANALYST"]}
+                            redirectTo="/analyst/login"
+                        >
+
+                            <WorkspaceLayout />
+
+                        </ProtectedRoute>
+
+                    }
+                >
+
+                    <Route
+                        path="/analyst/dashboard"
+                        element={<AnalystDashboard />}
+                    />
+
+                </Route>
+
+            </Routes>
 
         </>
 

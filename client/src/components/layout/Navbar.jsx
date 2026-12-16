@@ -1,86 +1,116 @@
-import { useState } from "react";
+import {
+    useRef,
+    useState
+} from "react";
 
 import {
+    Link,
     NavLink,
-    useNavigate
+    useLocation
 } from "react-router-dom";
+
+import {
+    ArrowUpRight,
+    LayoutDashboard,
+    Menu,
+    X
+} from "lucide-react";
 
 import { useAuth } from "../../hooks/useAuth.js";
 
-import "./Navbar.css";
+import Brand from "./Brand.jsx";
 
+import LogoutButton from "./LogoutButton.jsx";
+
+
+/* =========================================
+   PUBLIC NAVIGATION
+========================================= */
+
+const publicLinks = [
+    {
+        label: "Home",
+        to: "/",
+        end: true
+    },
+    {
+        label: "About",
+        to: "/about"
+    },
+    {
+        label: "Help Centre",
+        to: "/contact"
+    }
+];
+
+
+/* =========================================
+   SHARED NAVIGATION STYLES
+========================================= */
+
+function navLinkClass({ isActive }) {
+
+    return `
+        inline-flex min-h-11 items-center
+        rounded-control px-3 py-2
+        text-sm font-medium no-underline
+        transition-colors duration-200
+
+        ${isActive
+            ? "bg-white/10 text-white!"
+            : "text-slate-300! hover:bg-white/10 hover:text-white!"
+        }
+    `;
+
+}
+
+
+const secondaryButton = `
+    inline-flex min-h-11 items-center
+    justify-center gap-2
+    rounded-control
+    border border-solid border-white/20
+    px-4 py-2
+    text-sm font-semibold
+    text-white! no-underline
+    transition-colors duration-200
+    hover:bg-white/10
+`;
+
+
+const primaryButton = `
+    inline-flex min-h-11 items-center
+    justify-center gap-2
+    rounded-control
+    bg-white px-5 py-2
+    text-sm font-semibold
+    text-midnight! no-underline
+    transition-colors duration-200
+    hover:bg-blue-100
+`;
+
+
+/* =========================================
+   NGAO PUBLIC NAVBAR
+========================================= */
 
 function Navbar() {
 
-    const navigate = useNavigate();
+    const location = useLocation();
 
-    const {
-        user,
-        loading,
-        logout
-    } = useAuth();
+    const { user, loading } = useAuth();
 
-    const [loggingOut, setLoggingOut] = useState(false);
+    const [openMenuPath, setOpenMenuPath] =
+        useState(null);
 
-    const [logoutError, setLogoutError] = useState("");
+    const menuButtonRef = useRef(null);
 
 
-    /* =========================================
-       ACTIVE NAVIGATION LINK
-    ========================================= */
+    const menuOpen =
+        openMenuPath === location.pathname;
 
-    function navLinkClass({ isActive }) {
-
-        return isActive
-            ? "nav-link active"
-            : "nav-link";
-
-    }
-
-
-    /* =========================================
-       LOGOUT
-    ========================================= */
-
-    async function handleLogout() {
-
-        if (loggingOut) {
-
-            return;
-
-        }
-
-        setLoggingOut(true);
-
-        setLogoutError("");
-
-        try {
-
-            await logout();
-
-            navigate("/", {
-                replace: true
-            });
-
-        } catch (error) {
-
-            setLogoutError(
-                error.message ||
-                "Unable to log out. Please try again."
-            );
-
-        } finally {
-
-            setLoggingOut(false);
-
-        }
-
-    }
-
-
-    /* =========================================
-       USER ROLES
-    ========================================= */
+    const isHome =
+        location.pathname === "/";
 
     const isReporter =
         user?.role === "REPORTER";
@@ -89,184 +119,361 @@ function Navbar() {
         user?.role === "ANALYST";
 
 
+    function closeMenu() {
+
+        setOpenMenuPath(null);
+
+    }
+
+
+    function toggleMenu() {
+
+        setOpenMenuPath(
+            menuOpen
+                ? null
+                : location.pathname
+        );
+
+    }
+
+
+    function handleKeyDown(event) {
+
+        if (event.key === "Escape" && menuOpen) {
+
+            closeMenu();
+
+            menuButtonRef.current?.focus();
+
+        }
+
+    }
+
+
     return (
 
-        <header className="site-header">
+        <header
+            className={`
+                top-0 z-50 w-full
+                bg-[#101B2B]/90
+                backdrop-blur-xl
+                shadow-[0_1px_0_rgba(255,255,255,0.06)]
 
-            <div className="navbar-container">
+                ${isHome
+                    ? "fixed inset-x-0"
+                    : "sticky"
+                }
+            `}
+        >
 
-                {/* BRAND */}
+            <div className="
+                mx-auto flex min-h-20
+                max-w-app flex-wrap
+                items-center justify-between
+                gap-4 px-5 py-3
 
-                <NavLink
-                    to="/"
-                    className="brand"
-                    aria-label="Ngao home"
+                sm:px-6
+                lg:flex-nowrap lg:px-8
+            ">
+
+
+                {/* =================================
+                    BRAND WORDMARK
+                ================================= */}
+
+                <Brand inverse />
+
+
+                {/* =================================
+                    MOBILE NAVIGATION CONTROL
+                ================================= */}
+
+                <button
+                    ref={menuButtonRef}
+                    type="button"
+                    aria-label={
+                        menuOpen
+                            ? "Close navigation"
+                            : "Open navigation"
+                    }
+                    aria-expanded={menuOpen}
+                    aria-controls="public-navigation"
+                    onClick={toggleMenu}
+                    className="
+                        flex size-11 items-center
+                        justify-center rounded-control
+                        border-0 bg-white/10
+                        text-white
+                        transition-colors
+                        hover:bg-white/15
+                        lg:hidden
+                    "
                 >
 
-                    Ngao
+                    {menuOpen ? (
 
-                </NavLink>
+                        <X
+                            size={22}
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                        />
+
+                    ) : (
+
+                        <Menu
+                            size={22}
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                        />
+
+                    )}
+
+                </button>
 
 
-                {/* MAIN NAVIGATION */}
+                {/* =================================
+                    PUBLIC NAVIGATION
+                ================================= */}
 
                 <nav
-                    className="main-nav"
+                    id="public-navigation"
                     aria-label="Main navigation"
+                    onKeyDown={handleKeyDown}
+                    className={`
+                        w-full flex-col gap-4
+                        max-h-[calc(100dvh-5rem)]
+                        overflow-y-auto pb-4
+
+                        lg:flex lg:w-auto lg:flex-1
+                        lg:flex-row lg:items-center
+                        lg:justify-between
+                        lg:max-h-none
+                        lg:overflow-visible
+                        lg:pb-0
+
+                        ${menuOpen ? "flex" : "hidden"}
+                    `}
                 >
 
-                    {/* PUBLIC NAVIGATION */}
 
-                    <NavLink
-                        to="/"
-                        end
-                        className={navLinkClass}
-                    >
-                        Home
-                    </NavLink>
+                    {/* PUBLIC LINKS */}
 
-                    <NavLink
-                        to="/about"
-                        className={navLinkClass}
-                    >
-                        About
-                    </NavLink>
+                    <div className="
+                        flex flex-col gap-1
+                        lg:ml-6 lg:flex-row
+                        lg:items-center
+                    ">
 
-                    <NavLink
-                        to="/contact"
-                        className={navLinkClass}
-                    >
-                        Contact
-                    </NavLink>
-
-
-                    {/* SESSION LOADING */}
-
-                    {loading && (
-
-                        <span
-                            className="nav-session-loading"
-                            role="status"
-                        >
-
-                            Checking account...
-
-                        </span>
-
-                    )}
-
-
-                    {/* UNAUTHENTICATED VISITORS */}
-
-                    {!loading && !user && (
-
-                        <>
+                        {publicLinks.map(link => (
 
                             <NavLink
-                                to="/report"
+                                key={link.to}
+                                to={link.to}
+                                end={link.end}
+                                onClick={closeMenu}
                                 className={navLinkClass}
                             >
-                                Report Scam
+
+                                {link.label}
+
                             </NavLink>
 
-                            <NavLink
-                                to="/login"
-                                className={navLinkClass}
+                        ))}
+
+                    </div>
+
+
+                    {/* =================================
+                        ACCOUNT ACTIONS
+                    ================================= */}
+
+                    <div className="
+                        flex flex-col gap-3
+                        lg:flex-row lg:items-center
+                    ">
+
+
+                        {/* SESSION LOADING */}
+
+                        {loading && (
+
+                            <span
+                                role="status"
+                                className="text-sm text-slate-300"
                             >
-                                Reporter Portal
-                            </NavLink>
 
-                            <NavLink
-                                to="/analyst/login"
-                                className={navLinkClass}
+                                Checking session...
+
+                            </span>
+
+                        )}
+
+
+                        {/* =================================
+                            PUBLIC VISITORS
+                        ================================= */}
+
+                        {!loading && !user && (
+
+                            <>
+
+                                <Link
+                                    to="/analyst/login"
+                                    onClick={closeMenu}
+                                    className="
+                                        inline-flex min-h-11
+                                        items-center gap-1.5
+                                        rounded-control px-3
+                                        text-sm font-medium
+                                        text-slate-300!
+                                        no-underline
+                                        transition-colors
+                                        hover:bg-white/5
+                                        hover:text-white!
+                                    "
+                                >
+
+                                    Analyst Portal
+
+                                    <ArrowUpRight
+                                        size={14}
+                                        strokeWidth={1.8}
+                                        aria-hidden="true"
+                                    />
+
+                                </Link>
+
+
+                                <Link
+                                    to="/login"
+                                    onClick={closeMenu}
+                                    className={secondaryButton}
+                                >
+
+                                    Sign in
+
+                                </Link>
+
+
+                                <Link
+                                    to="/report"
+                                    onClick={closeMenu}
+                                    className={primaryButton}
+                                >
+
+                                    Report a scam
+
+                                    <ArrowUpRight
+                                        size={16}
+                                        strokeWidth={1.8}
+                                        aria-hidden="true"
+                                    />
+
+                                </Link>
+
+                            </>
+
+                        )}
+
+
+                        {/* =================================
+                            AUTHENTICATED REPORTER
+                        ================================= */}
+
+                        {!loading && isReporter && (
+
+                            <>
+
+                                <Link
+                                    to="/dashboard"
+                                    onClick={closeMenu}
+                                    className={secondaryButton}
+                                >
+
+                                    <LayoutDashboard
+                                        size={16}
+                                        strokeWidth={1.8}
+                                        aria-hidden="true"
+                                    />
+
+                                    My Dashboard
+
+                                </Link>
+
+
+                                <Link
+                                    to="/report"
+                                    onClick={closeMenu}
+                                    className={primaryButton}
+                                >
+
+                                    Report a scam
+
+                                    <ArrowUpRight
+                                        size={16}
+                                        strokeWidth={1.8}
+                                        aria-hidden="true"
+                                    />
+
+                                </Link>
+
+                            </>
+
+                        )}
+
+
+                        {/* =================================
+                            AUTHENTICATED ANALYST
+                        ================================= */}
+
+                        {!loading && isAnalyst && (
+
+                            <Link
+                                to="/analyst/dashboard"
+                                onClick={closeMenu}
+                                className={primaryButton}
                             >
-                                Analyst Portal
-                            </NavLink>
 
-                        </>
+                                <LayoutDashboard
+                                    size={16}
+                                    strokeWidth={1.8}
+                                    aria-hidden="true"
+                                />
 
-                    )}
+                                Analyst Dashboard
 
+                            </Link>
 
-                    {/* AUTHENTICATED REPORTER */}
-
-                    {!loading && isReporter && (
-
-                        <>
-
-                            <NavLink
-                                to="/report"
-                                className={navLinkClass}
-                            >
-                                Report Scam
-                            </NavLink>
-
-                            <NavLink
-                                to="/dashboard"
-                                className={navLinkClass}
-                            >
-                                My Dashboard
-                            </NavLink>
-
-                        </>
-
-                    )}
+                        )}
 
 
-                    {/* AUTHENTICATED ANALYST */}
+                        {/* =================================
+                            SESSION LOGOUT
+                        ================================= */}
 
-                    {!loading && isAnalyst && (
+                        {!loading && user && (
 
-                        <NavLink
-                            to="/analyst/dashboard"
-                            className={navLinkClass}
-                        >
-                            Analyst Dashboard
-                        </NavLink>
+                            <div className="[&_[role=alert]]:text-rose-200!">
 
-                    )}
+                                <LogoutButton
+                                    onSuccess={closeMenu}
+                                    className="
+                                        border-white/20!
+                                        bg-white/5!
+                                        text-white!
+                                        hover:bg-white/15!
+                                    "
+                                />
 
+                            </div>
 
-                    {/* AUTHENTICATED USER LOGOUT */}
+                        )}
 
-                    {!loading && user && (
-
-                        <button
-                            type="button"
-                            className="nav-logout"
-                            onClick={handleLogout}
-                            disabled={loggingOut}
-                        >
-
-                            {
-                                loggingOut
-                                    ? "Signing out..."
-                                    : "Logout"
-                            }
-
-                        </button>
-
-                    )}
+                    </div>
 
                 </nav>
 
             </div>
-
-
-            {/* LOGOUT ERROR */}
-
-            {logoutError && (
-
-                <div
-                    className="container"
-                    role="alert"
-                >
-
-                    {logoutError}
-
-                </div>
-
-            )}
 
         </header>
 
