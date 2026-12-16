@@ -1,388 +1,1077 @@
 # Ngao — Digital Scam Reporting & Investigation Platform
 
-Ngao is an educational software engineering and cybersecurity project designed to help people document suspected digital scams and phishing incidents, track their reports and receive preliminary assessments from authorised Safety Analysts.
+![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=black)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-Backend-6DB33F?logo=springboot&logoColor=white)
+![Java](https://img.shields.io/badge/Java-17-orange)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-Styling-06B6D4?logo=tailwindcss&logoColor=white)
+![Tests](https://img.shields.io/badge/Automated_Tests-106_passed-success)
+![Status](https://img.shields.io/badge/Status-Academic_Project-blue)
 
-> **Current milestone:** Spring Boot backend implemented and locally verified. The existing React interface was developed against the earlier Node.js prototype and has not yet been migrated to the new API. GitHub Actions backend CI is configured; its first remote execution and the feature-branch merge are pending.
+Ngao is a full-stack digital scam reporting and investigation platform designed to help individuals document suspected digital scams, phishing attempts and other suspicious online interactions, track their reports and receive preliminary assessments from authorised Safety Analysts.
 
-Ngao is not an official cybercrime reporting service and should not be used with real victim data at this development stage.
+The application demonstrates practical software engineering, relational database design, REST API development, secure authentication, role-based authorization, responsive interface design and automated testing.
 
-## Contents
+Ngao was developed as an academic Software Engineering project at the Adventist University of Central Africa (AUCA).
 
-- [Problem statement and objectives](#problem-statement-and-objectives)
-- [User roles and features](#user-roles-and-features)
-- [Report model and investigation workflow](#report-model-and-investigation-workflow)
-- [Technology stack](#technology-stack)
-- [System architecture](#system-architecture)
-- [Project structure](#project-structure)
-- [Local setup](#local-setup)
-- [API reference](#api-reference)
-- [Security design](#security-design)
-- [Testing](#testing)
-- [Development workflow and CI](#development-workflow-and-ci)
-- [Roadmap and limitations](#roadmap-and-limitations)
+> Ngao is an academic prototype, not an official cybercrime reporting service. Only fictional incident information should be used during testing and demonstrations.
 
-## Problem statement and objectives
+---
 
-Scams and phishing attempts reach users through email, messaging applications, websites and other everyday communication channels. A person may recognise that a message looks suspicious but lack a structured way to record the incident, identify warning signs or track a subsequent assessment. Reporting may also inadvertently expose sensitive credentials or lead someone to open a malicious link.
+## Table of Contents
 
-Ngao explores a structured approach to these problems through secure web application engineering. Its objectives are to:
+- [Problem Statement](#problem-statement)
+- [Project Objectives](#project-objectives)
+- [Features](#features)
+- [User Roles](#user-roles)
+- [Technology Stack](#technology-stack)
+- [System Architecture](#system-architecture)
+- [Database Design](#database-design)
+- [Investigation Workflow](#investigation-workflow)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [API Reference](#api-reference)
+- [Security](#security)
+- [Testing and Quality Assurance](#testing-and-quality-assurance)
+- [Performance Optimization](#performance-optimization)
+- [Development Workflow and CI](#development-workflow-and-ci)
+- [Limitations and Future Improvements](#limitations-and-future-improvements)
+- [Author](#author)
 
-- Provide a consistent way to document suspected digital scams, including incidents without confirmed harm.
-- Help reporters identify relevant warning signs and distinguish financial from non-financial impact.
-- Allow users to manage their own reports before an investigation begins.
-- Separate reporter and analyst privileges and enforce access restrictions on the server.
-- Provide a controlled review lifecycle and communicate preliminary assessment outcomes.
-- Demonstrate REST API design, relational persistence, validation, secure authentication and reproducible testing.
+---
 
-## User roles and features
+## Problem Statement
+
+Digital scams and phishing attempts increasingly reach individuals through email, messaging applications, social media, websites and telephone calls.
+
+Individuals who encounter suspicious digital activity may recognise warning signs but lack a structured mechanism for documenting incidents, recording their impacts and tracking subsequent assessments.
+
+Reporting suspicious activity may also expose individuals to additional risks when they interact with malicious links, disclose sensitive credentials or provide unnecessary personal information.
+
+Ngao explores how a structured digital reporting and investigation platform can support safer incident documentation, controlled access to reported information and consistent preliminary assessment workflows.
+
+## Project Objectives
+
+The objectives of Ngao are to:
+
+- Provide a structured mechanism for reporting suspected digital scams.
+- Support incident documentation even when no financial loss or confirmed harm has occurred.
+- Enable users to manage and track their own reports.
+- Establish a controlled investigation lifecycle for authorised analysts.
+- Enforce authentication, authorization and report ownership on the backend.
+- Implement persistent relational data storage using PostgreSQL.
+- Demonstrate full-stack CRUD functionality.
+- Apply software engineering principles through testing, documentation, version control and continuous integration.
+
+## Features
+
+### Public Website
+
+- Responsive homepage.
+- About Ngao page.
+- Searchable Help and Safety Centre.
+- Digital safety guidance.
+- Frequently asked questions.
+- Custom 404 page.
+- Consistent navigation and visual identity.
+
+### Authentication
+
+- Reporter account registration.
+- Reporter login.
+- Separate Safety Analyst login.
+- Password visibility controls.
+- Client-side and server-side input validation.
+- Session-based authentication.
+- Role-aware navigation.
+- Protected application routes.
+- Secure session logout.
+
+### Guided Incident Reporting
+
+The reporting process is organised into four stages:
+
+1. Incident information.
+2. Incident details.
+3. Incident impact.
+4. Review and submission.
+
+The reporting wizard supports:
+
+- Step-level validation.
+- Preservation of entered information between steps.
+- Communication platform selection.
+- Incident classification.
+- Optional incident dates and suspicious URLs.
+- Warning-sign identification.
+- Conditional financial loss information.
+- Final review before submission.
+- Submission confirmation with a unique report reference.
+
+### Reporter Workspace
+
+- Personal reporting statistics.
+- Searchable incident history.
+- Status-based filtering.
+- Expandable incident details.
+- Report reference tracking.
+- Editing through the reporting wizard.
+- Deletion of eligible reports.
+- Investigation status monitoring.
+- Assessment outcome visibility.
+
+### Analyst Investigation Workspace
+
+- Investigation statistics.
+- Searchable investigation queue.
+- Status, category and assessment filters.
+- Dedicated investigation detail views.
+- Reported impact and warning-sign examination.
+- Controlled investigation status transitions.
+- Preliminary assessment recording.
+- Reviewer and completion information.
+- Conflict handling and refresh controls.
+- Duplicate request prevention during investigation updates.
+
+## User Roles
+
+Ngao implements two distinct account roles.
 
 | Capability | Reporter | Safety Analyst |
 |---|---|---|
-| Public account registration | Yes | No |
+| Public registration | Yes | No |
 | Login and logout | Yes | Yes |
-| Submit reports | Yes | No |
+| Submit an incident | Yes | No |
 | View own reports | Yes | Not applicable |
-| Retrieve individual reports | Own only | All |
-| Retrieve all reports | No | Yes |
-| Edit or delete reports | Own, while submitted | No |
-| Review and assess reports | No | Yes |
+| View an individual report | Own reports only | Yes |
+| View all reports | No | Yes |
+| Edit a submitted report | Own reports only | No |
+| Delete a submitted report | Own reports only | No |
+| Start an investigation | No | Yes |
+| Resolve an investigation | No | Yes |
+| View assessment outcomes | Own reports only | Yes |
 
-These permissions are implemented in the backend. Analyst accounts are provisioned through server configuration, not the public registration endpoint.
+Analyst accounts are provisioned through restricted backend configuration rather than public registration.
 
-The existing React prototype contains public Home, About and Contact/Help pages, separate login interfaces, registration, a reporting form and two dashboards. These screens must be adapted and retested against the Spring Boot API. The previous support-request endpoint has not been migrated; it is not part of the current API contract.
+All access restrictions are enforced by the backend. Frontend role-aware navigation provides usability but is not the application's security boundary.
 
-## Report model and investigation workflow
+## Technology Stack
 
-A report contains a title, description, category, communication platform, optional source and suspicious URL, optional incident date, impact classifications, optional financial details, and warning signs. Ownership is assigned by the server using the authenticated account.
+### Frontend
 
-### Incident classifications
-
-| Dimension | Examples |
+| Technology | Purpose |
 |---|---|
-| Scam category | Phishing, impersonation, fake job offer, payment scam, investment scam, fake online store, account takeover attempt |
-| Platform | WhatsApp, email, SMS, Facebook, Instagram, Telegram, website, phone call |
-| Impact | No confirmed harm, financial loss, credential exposure, account compromise, identity data exposure, device compromise, business disruption, reputational harm, unknown |
-| Warning signs | Requested credentials, requested payment, urgent language, suspicious link, impersonation, off-platform payment, pressure to act |
+| React 19 | User interface development |
+| JavaScript | Application logic |
+| Vite 8 | Development server and production build |
+| React Router | Client-side navigation |
+| Tailwind CSS 4 | Responsive styling |
+| React Hook Form | Form state management |
+| Zod | Schema-based validation |
+| Lucide React | Interface icons |
+| Exo 2 | Primary application typography |
+| Satisfy | Brand wordmark |
+| Vitest | Automated frontend testing |
+| React Testing Library | Component interaction testing |
 
-The API uses uppercase enum values. Consult Swagger for the complete set. Financial loss is not a prerequisite for submitting a report. Financial fields are accepted only when the financial-loss impact is selected; unknown amounts can remain unspecified.
+### Backend
 
-### Workflow
+| Technology | Purpose |
+|---|---|
+| Java 17 | Backend programming language |
+| Spring Boot 4.2.0 | Application framework |
+| Spring MVC | REST API implementation |
+| Spring Security | Authentication and authorization |
+| BCrypt | Password hashing |
+| Jakarta Bean Validation | Server-side input validation |
+| Spring Data JPA | Persistence abstraction |
+| Hibernate ORM | Object-relational mapping |
+| PostgreSQL 18 | Relational database |
+| Springdoc OpenAPI | API documentation |
+| Swagger UI | Interactive API exploration |
+| JUnit | Automated backend testing |
+| Mockito | Service-layer testing |
+| MockMvc | HTTP and security testing |
+| Maven | Dependency management and packaging |
+
+### Engineering Tools
+
+- Git
+- GitHub
+- GitHub Actions
+- ESLint
+- npm
+- PowerShell
+- pgAdmin
+
+## System Architecture
+
+Ngao uses a layered client-server architecture.
 
 ```mermaid
 flowchart TD
-    A[Reporter submits incident] --> B[SUBMITTED]
-    B --> C[UNDER_REVIEW]
-    C --> D[RESOLVED]
-    B --> E[Reporter edits own report]
-    E --> B
-    B --> F[Reporter deletes own report]
-    D --> G[Reporter views outcome]
+    U[Reporter or Safety Analyst] --> R[React Frontend]
+
+    R --> A[API Service Layer]
+    A -->|REST API / JSON / Sessions / CSRF| S[Spring Security]
+
+    S --> C[REST Controllers]
+    C --> D[Request DTOs and Validation]
+    D --> V[Service Layer and Business Rules]
+
+    V --> P[Spring Data JPA Repositories]
+    P --> H[Hibernate ORM]
+    H --> DB[(PostgreSQL)]
+
+    V --> M[Response DTOs and Mappers]
+    M --> R
 ```
 
-The implemented review transitions are `SUBMITTED → UNDER_REVIEW → RESOLVED`. The reporter can edit or delete an owned report only while it remains submitted. Once the analyst resolves a report, reviewer information and review timestamps are recorded.
+### Frontend Architecture
 
-Assessment outcomes are distinct from workflow status: `NOT_ASSESSED`, `SUSPICIOUS`, `NOT_SUSPICIOUS` and `INCONCLUSIVE`. Resolution requires a substantive outcome. The model also defines `WITHDRAWN`, but a withdrawal workflow is not implemented in this milestone.
+The React application separates responsibilities into:
 
-An assessment of suspicious activity is a preliminary educational classification, not proof of fraud or an official forensic finding.
+- Public pages.
+- Authentication components.
+- Shared layouts.
+- Protected workspace pages.
+- Reusable reporting components.
+- Authentication context.
+- API communication services.
+- Validation schemas.
+- Shared design tokens.
+- Automated test suites.
 
-## Technology stack
+The frontend uses React Hook Form and Zod to improve input validation and form usability.
 
-| Layer | Technology |
+Its API service handles communication with Spring Boot, including session cookies, CSRF tokens and structured error responses.
+
+### Backend Architecture
+
+The Spring Boot application uses a layered architecture.
+
+| Layer | Responsibility |
 |---|---|
-| Existing frontend | React, Vite, JavaScript, React Router, React Hook Form, Zod, CSS, Exo 2 |
-| Backend | Java 17, Spring Boot 4.2.0, Spring MVC |
-| Authentication and authorization | Spring Security, BCrypt, server-managed sessions |
-| Validation | Jakarta Bean Validation, Hibernate Validator |
-| Persistence | Spring Data JPA, Hibernate ORM |
-| Database | PostgreSQL 18 (local development) |
-| API documentation | Springdoc OpenAPI, Swagger UI |
-| Automated tests | JUnit, Mockito, MockMvc, Spring Security Test |
-| Build and version control | Maven, Git, GitHub |
-| Continuous integration | GitHub Actions (backend workflow configured) |
+| Controller | HTTP request and response handling |
+| DTO | Public request and response contracts |
+| Service | Business logic and authorization rules |
+| Repository | Database access |
+| Entity | Persistent data representation |
+| Mapper | Conversion between entities and response DTOs |
+| Security | Authentication and endpoint authorization |
+| Exception | Consistent application error handling |
+| Configuration | Application and framework configuration |
 
-Tailwind CSS is planned for the frontend redesign. Continuous deployment is planned once a hosting environment is selected.
+The backend remains responsible for validating requests, identifying authenticated users, enforcing ownership and controlling investigation transitions.
 
-## System architecture
+## Database Design
 
-```mermaid
-flowchart TD
-    R[React frontend - migration pending] -. REST integration .-> S[Spring Security filter chain]
-    W[Swagger UI / API testing] --> S
-    S --> C[REST controllers and request DTOs]
-    C --> V[Service layer and business rules]
-    V --> M[Mapper and Spring Data JPA repositories]
-    M --> P[(PostgreSQL)]
-```
+Ngao uses PostgreSQL to persist account information, incident reports and investigation outcomes.
 
-Controllers handle HTTP requests and responses. DTOs define the public API contract and validation constraints. The service layer enforces role, ownership and report-state rules. Repositories provide persistence through JPA, and mappers separate database entities from public response objects. The browser is not a security boundary.
-
-### Persistent data model
+### Entity Relationship Diagram
 
 ```mermaid
 erDiagram
     USERS ||--o{ SCAM_REPORTS : submits
     USERS o|--o{ SCAM_REPORTS : reviews
-    SCAM_REPORTS ||--|{ SCAM_REPORT_IMPACTS : has
-    SCAM_REPORTS ||--o{ SCAM_REPORT_WARNING_SIGNS : has
+    SCAM_REPORTS ||--|{ SCAM_REPORT_IMPACTS : contains
+    SCAM_REPORTS ||--o{ SCAM_REPORT_WARNING_SIGNS : contains
 ```
 
-The `users` and `scam_reports` tables store UUID-based accounts and reports. Impact types and warning signs are stored in separate collection tables. Report ownership and optional reviewer relationships reference user accounts. Password hashes are stored in the account table but excluded from API responses.
+### Database Tables
 
-Accounts and reports persist across server restarts. Authentication sessions are not guaranteed to survive a restart. Hibernate currently manages schema creation and updates for development; versioned database migrations are future work.
+| Table | Purpose |
+|---|---|
+| `users` | Reporter and analyst accounts |
+| `scam_reports` | Incident records and investigation information |
+| `scam_report_impacts` | Impact classifications associated with reports |
+| `scam_report_warning_signs` | Warning signs associated with reports |
 
-## Project structure
+### User Accounts
+
+User accounts contain:
+
+- Unique account identifier.
+- Account name.
+- Email address.
+- BCrypt password hash.
+- Assigned role.
+- Active account status.
+- Account creation information.
+
+Password hashes are excluded from public API responses.
+
+### Incident Reports
+
+Incident records contain:
+
+- Unique report identifier.
+- Reporter relationship.
+- Incident title and description.
+- Scam category.
+- Communication platform.
+- Optional sender or source.
+- Optional suspicious URL.
+- Optional incident date.
+- Impact classifications.
+- Financial loss information where applicable.
+- Warning signs.
+- Investigation status.
+- Assessment outcome.
+- Reviewer information.
+- Creation, modification and review timestamps.
+
+Report ownership is assigned using the authenticated account.
+
+Impact classifications and warning signs are persisted in separate collection tables.
+
+### Persistence
+
+Accounts, reports and investigation outcomes remain available across application restarts.
+
+The current academic implementation uses Hibernate automatic schema management. Versioned database migrations are outside the scope of this submission.
+
+## Investigation Workflow
+
+Ngao separates investigation status from assessment outcome.
+
+### Investigation Status
+
+```mermaid
+stateDiagram-v2
+    [*] --> SUBMITTED: Reporter submits report
+
+    SUBMITTED --> SUBMITTED: Reporter edits report
+    SUBMITTED --> [*]: Reporter deletes report
+
+    SUBMITTED --> UNDER_REVIEW: Analyst starts review
+
+    UNDER_REVIEW --> RESOLVED: Analyst records assessment
+
+    RESOLVED --> [*]
+```
+
+| Status | Description |
+|---|---|
+| `SUBMITTED` | Report has been recorded and awaits review |
+| `UNDER_REVIEW` | A Safety Analyst has started reviewing the incident |
+| `RESOLVED` | A preliminary assessment has been recorded |
+| `WITHDRAWN` | Reserved status defined in the model; withdrawal workflow is not implemented |
+
+A reporter may edit or delete their own report only while its status is `SUBMITTED`.
+
+Once the analyst starts reviewing the report, reporter modification and deletion are restricted.
+
+### Assessment Outcomes
+
+| Outcome | Description |
+|---|---|
+| `NOT_ASSESSED` | No completed assessment has been recorded |
+| `SUSPICIOUS` | Available reported information indicates suspicious activity |
+| `NOT_SUSPICIOUS` | Available reported information does not indicate suspicious activity |
+| `INCONCLUSIVE` | Available information is insufficient for a reliable assessment |
+
+An assessment is preliminary and does not constitute proof of fraud or criminal activity.
+
+### Incident Classifications
+
+Ngao supports multiple incident categories, communication platforms, impacts and warning signs.
+
+Examples include:
+
+- Phishing.
+- Fake job offers.
+- Impersonation.
+- Payment scams.
+- Investment scams.
+- Fake online stores.
+- Account takeover attempts.
+- Credential exposure.
+- Financial loss.
+- Identity data exposure.
+- Suspicious links.
+- Requests for credentials or payments.
+- Pressure to act.
+
+Financial loss is not required to submit an incident.
+
+## Project Structure
 
 ```text
 Ngao/
 ├── .github/
-│   └── workflows/backend-ci.yml
-├── client/                         # Existing React interface
+│   └── workflows/
+│       ├── backend-ci.yml
+│       └── frontend-ci.yml
+│
+├── client/
+│   ├── public/
+│   ├── src/
+│   │   ├── assets/
+│   │   ├── components/
+│   │   │   ├── auth/
+│   │   │   ├── layout/
+│   │   │   ├── reports/
+│   │   │   └── ui/
+│   │   ├── context/
+│   │   ├── hooks/
+│   │   ├── pages/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   ├── styles/
+│   │   │   ├── globals.css
+│   │   │   ├── tailwind.css
+│   │   │   └── variables.css
+│   │   ├── utils/
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── tests/
+│   │   ├── components/
+│   │   ├── integration/
+│   │   └── unit/
+│   ├── .env.example
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── vite.config.js
+│   └── vitest.config.js
+│
 ├── server/
-│   ├── src/main/java/com/ngao/
-│   │   ├── bootstrap/              # Restricted analyst provisioning
-│   │   ├── config/                 # Security and OpenAPI configuration
-│   │   ├── controller/             # REST endpoints
-│   │   ├── dto/                    # Request and response contracts
-│   │   ├── entity/                 # JPA entities
-│   │   ├── enums/                  # Domain classifications
-│   │   ├── exception/              # API error handling
-│   │   ├── mapper/                 # Entity/DTO mapping
-│   │   ├── repository/             # Spring Data JPA
-│   │   ├── security/               # UserDetailsService
-│   │   ├── service/                # Business logic
-│   │   └── NgaoApiApplication.java
-│   ├── src/main/resources/application.properties
-│   ├── src/test/java/com/ngao/      # Five test classes
-│   ├── .env.example                # Public configuration template
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── java/com/ngao/
+│   │   │   │   ├── bootstrap/
+│   │   │   │   ├── config/
+│   │   │   │   ├── controller/
+│   │   │   │   ├── dto/
+│   │   │   │   ├── entity/
+│   │   │   │   ├── enums/
+│   │   │   │   ├── exception/
+│   │   │   │   ├── mapper/
+│   │   │   │   ├── repository/
+│   │   │   │   ├── security/
+│   │   │   │   ├── service/
+│   │   │   │   └── NgaoApiApplication.java
+│   │   │   └── resources/
+│   │   │       └── application.properties
+│   │   └── test/
+│   │       └── java/com/ngao/
+│   ├── .env.example
 │   └── pom.xml
+│
+├── .gitignore
 ├── README.md
 └── SECURITY.md
 ```
 
-The earlier Node.js prototype is retained in the repository history under `v0.1-node-prototype`.
+The earlier Node.js prototype is preserved in the Git repository history under the tag `v0.1-node-prototype`.
 
-## Local setup
+## Getting Started
 
 ### Prerequisites
 
-Install Java 17, Maven, PostgreSQL (tested with 18.6), Git and a modern browser. Node.js and npm are also needed for frontend development.
+Install the following:
 
-### 1. Clone and configure
+- Git.
+- Java Development Kit 17.
+- Apache Maven.
+- Node.js 24.
+- npm.
+- PostgreSQL 18.
+- A modern web browser.
+
+pgAdmin is optional but useful for database administration.
+
+### 1. Clone the Repository
 
 ```powershell
 git clone https://github.com/iamanduru/Ngao.git
+
 cd Ngao
+
+git switch main
 ```
 
-Until the backend PR is merged, switch to the feature branch if evaluating that implementation:
+### 2. Create the PostgreSQL Database
 
-```powershell
-git switch feat/report-crud-api
-```
+Ensure PostgreSQL is running.
 
-Create a local PostgreSQL database using pgAdmin or a suitable SQL client:
+Using pgAdmin Query Tool or psql, create the database:
 
 ```sql
 CREATE DATABASE ngao_db;
 ```
 
+Run this statement only if the database does not already exist.
+
+The application creates the required tables through Hibernate when it starts.
+
+### 3. Configure the Backend
+
 From the repository root:
 
 ```powershell
 cd server
-Copy-Item .env.example .env
+
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
 ```
 
-Only copy the template if `.env` does not already exist. Update the local database credentials and retain the remaining configuration as appropriate.
+Open the private `.env` file and configure the local database credentials.
 
-| Configuration | Purpose |
-|---|---|
-| `DB_URL` | JDBC connection URL, e.g. `jdbc:postgresql://localhost:5432/ngao_db` |
-| `DB_USERNAME` / `DB_PASSWORD` | Local database credentials |
-| `CLIENT_ORIGIN` | Allowed development frontend origin, normally `http://localhost:5173` |
-| `SESSION_COOKIE_SECURE` | `false` for local HTTP; enable for HTTPS deployment |
-| `ngao.docs.enabled` | Enables OpenAPI and Swagger locally |
-| `ngao.bootstrap.analyst.enabled` | Enables one-time analyst provisioning |
-| `ngao.bootstrap.analyst.name`, `.email`, `.password` | Analyst provisioning details (full prefix required) |
+Example:
 
-Spring Boot imports the server `.env` file as Java properties. Do not put quotation marks around values merely as delimiters; properties escaping rules apply. Never commit the real `.env` or copy secrets into screenshots.
+```dotenv
+DB_URL=jdbc:postgresql://localhost:5432/ngao_db
+DB_USERNAME=postgres
+DB_PASSWORD=YOUR_LOCAL_DATABASE_PASSWORD
 
-### 2. Provision an analyst (first run only)
+CLIENT_ORIGIN=http://localhost:5173
 
-If an analyst is required for the demonstration, set `ngao.bootstrap.analyst.name`, `ngao.bootstrap.analyst.email` and `ngao.bootstrap.analyst.password` in the private server `.env`. Choose a unique password of at least 15 characters and at most 72 UTF-8 bytes. Keep it in a password manager.
+SESSION_COOKIE_SECURE=false
 
-From `server/`:
-
-```powershell
-mvn spring-boot:run "-Dspring-boot.run.arguments=--ngao.bootstrap.analyst.enabled=true"
+ngao.docs.enabled=false
 ```
 
-Check for the provisioning success message. Stop the application, remove the temporary analyst credentials from `.env` and keep provisioning disabled. Existing analyst accounts are not overwritten by the initializer. Password recovery is not implemented; re-enabling provisioning is not a password reset.
+Use the environment variable names provided in the repository's current `.env.example`.
 
-### 3. Start the backend
+Do not commit actual credentials.
+
+Spring Boot reads this file as Java properties. Quotation marks should not be added merely as value delimiters.
+
+### 4. Provision a Safety Analyst
+
+Public registration creates Reporter accounts only.
+
+An analyst account must be provisioned through the backend initializer.
+
+Add the analyst provisioning settings to the private server `.env` file:
+
+```dotenv
+ANALYST_BOOTSTRAP_ENABLED=true
+ANALYST_NAME=Ngao Safety Analyst
+ANALYST_EMAIL=analyst@example.com
+ANALYST_PASSWORD=YOUR_UNIQUE_ANALYST_PASSWORD
+```
+
+Use a unique password containing at least 15 characters and no more than 72 UTF-8 bytes.
+
+Start the application:
 
 ```powershell
 mvn spring-boot:run
 ```
 
-The backend listens on `http://localhost:8080` by default. To start with Swagger enabled, stop the normal instance and run:
+Confirm that the analyst account has been provisioned successfully.
+
+Stop the application and disable provisioning:
+
+```dotenv
+ANALYST_BOOTSTRAP_ENABLED=false
+```
+
+Remove the temporary analyst password from the environment file after provisioning.
+
+The initializer does not overwrite existing accounts or provide password recovery.
+
+### 5. Start the Backend
+
+From the `server` directory:
+
+```powershell
+mvn spring-boot:run
+```
+
+The API is available at:
+
+```text
+http://localhost:8080/api
+```
+
+Keep this terminal running.
+
+### 6. Configure the Frontend
+
+Open a separate terminal from the repository root:
+
+```powershell
+cd client
+
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
+```
+
+Configure the frontend API URL:
+
+```dotenv
+VITE_API_URL=http://localhost:8080/api
+```
+
+### 7. Install Frontend Dependencies
+
+```powershell
+npm ci
+```
+
+The committed package lockfile is used to reproduce the dependency installation.
+
+### 8. Start the Frontend
+
+```powershell
+npm run dev
+```
+
+Open:
+
+http://localhost:5173
+
+The frontend and backend must both be running for full-stack functionality.
+
+Use `localhost` consistently rather than mixing `localhost` and `127.0.0.1`, because browser origin and session cookie rules apply.
+
+### Application Routes
+
+| Route | Purpose |
+|---|---|
+| `/` | Homepage |
+| `/about` | About Ngao |
+| `/contact` | Help and Safety Centre |
+| `/login` | Reporter login |
+| `/register` | Reporter registration |
+| `/report` | Protected incident reporting wizard |
+| `/dashboard` | Protected Reporter workspace |
+| `/analyst/login` | Safety Analyst login |
+| `/analyst/dashboard` | Protected Analyst workspace |
+
+### Build the Frontend
+
+```powershell
+npm run build
+```
+
+The production build is generated in `client/dist/`.
+
+To preview it locally, stop the development server and run:
+
+```powershell
+npm run preview -- --host localhost --port 5173 --strictPort
+```
+
+Using port 5173 preserves compatibility with the default backend CORS configuration.
+
+### Package the Backend
+
+From `server/`:
+
+```powershell
+mvn clean package
+```
+
+The executable JAR is generated at:
+
+```text
+server/target/ngao-api-0.0.1-SNAPSHOT.jar
+```
+
+It can be started from the server directory:
+
+```powershell
+java -jar target/ngao-api-0.0.1-SNAPSHOT.jar
+```
+
+Running from the server directory ensures that the local environment configuration can be resolved.
+
+Public hosting is not required to run or demonstrate Ngao.
+
+## API Reference
+
+The application communicates through a REST API using the `/api` prefix.
+
+### Authentication Endpoints
+
+| Method | Endpoint | Access | Success |
+|---|---|---|---|
+| GET | `/api/auth/csrf` | Public | 200 |
+| POST | `/api/auth/register` | Public with CSRF | 201 |
+| POST | `/api/auth/login` | Public with CSRF | 200 |
+| GET | `/api/auth/me` | Authenticated | 200 |
+| POST | `/api/auth/logout` | Session logout with CSRF | 200 |
+
+Login uses form-encoded credentials. Registration uses JSON.
+
+State-changing requests require a valid CSRF token.
+
+### Report Endpoints
+
+| Method | Endpoint | Access | Success |
+|---|---|---|---|
+| POST | `/api/reports` | Reporter | 201 |
+| GET | `/api/reports/mine` | Reporter | 200 |
+| GET | `/api/reports` | Analyst | 200 |
+| GET | `/api/reports/{id}` | Owner or Analyst | 200 |
+| PUT | `/api/reports/{id}` | Owner of submitted report | 200 |
+| DELETE | `/api/reports/{id}` | Owner of submitted report | 204 |
+| PATCH | `/api/reports/{id}/review` | Analyst | 200 |
+
+Write operations require CSRF protection in addition to the relevant authentication and authorization rules.
+
+### Example Report Request
+
+```json
+{
+    "title": "Suspicious account verification email",
+    "description": "I received an unexpected email requesting account verification through an unfamiliar website.",
+    "category": "PHISHING",
+    "platform": "EMAIL",
+    "incidentDate": null,
+    "senderOrSource": "Unknown sender",
+    "suspiciousUrl": "https://verification.example/login",
+    "impactTypes": [
+        "NO_CONFIRMED_HARM"
+    ],
+    "amountLost": null,
+    "currency": null,
+    "paymentMethod": null,
+    "warningSigns": [
+        "SUSPICIOUS_LINK",
+        "REQUESTED_CREDENTIALS"
+    ]
+}
+```
+
+Submit this fictional example through `POST /api/reports` using an authenticated Reporter session.
+
+The backend returns a unique report identifier.
+
+### Start an Investigation
+
+```http
+PATCH /api/reports/{id}/review
+```
+
+```json
+{
+    "status": "UNDER_REVIEW",
+    "assessmentOutcome": "NOT_ASSESSED"
+}
+```
+
+### Resolve an Investigation
+
+```http
+PATCH /api/reports/{id}/review
+```
+
+```json
+{
+    "status": "RESOLVED",
+    "assessmentOutcome": "SUSPICIOUS"
+}
+```
+
+The backend rejects unauthorized or invalid investigation transitions.
+
+### API Error Handling
+
+| HTTP Status | Meaning |
+|---|---|
+| 400 | Invalid input or malformed request |
+| 401 | Authentication required or invalid credentials |
+| 403 | Access denied or invalid CSRF token |
+| 404 | Resource unavailable or ownership restriction |
+| 409 | Duplicate account or business-rule conflict |
+| 500 | Unexpected server error |
+
+### Swagger Documentation
+
+Swagger is disabled by default.
+
+To enable it for local API exploration:
 
 ```powershell
 mvn spring-boot:run "-Dspring-boot.run.arguments=--ngao.docs.enabled=true"
 ```
 
-- Swagger UI: <http://localhost:8080/swagger-ui.html>
-- OpenAPI JSON: <http://localhost:8080/v3/api-docs>
+Swagger UI:
 
-### 4. Start the existing frontend (separate terminal)
+http://localhost:8080/swagger-ui.html
 
-From the repository root:
+OpenAPI specification:
+
+http://localhost:8080/v3/api-docs
+
+To test authenticated endpoints:
+
+1. Retrieve a CSRF token through `/api/auth/csrf`.
+2. Configure the token in Swagger's authorization dialog.
+3. Register or sign in using an appropriate account.
+4. Obtain a fresh CSRF token after authentication.
+5. Confirm the session using `/api/auth/me`.
+6. Execute the relevant report operations.
+7. Use the actual logout endpoint before switching accounts.
+
+The CSRF token is not a replacement for authentication.
+
+## Security
+
+Ngao implements security controls appropriate to its academic scope.
+
+### Implemented Controls
+
+- BCrypt password hashing with work factor 12.
+- Server-managed session authentication.
+- HttpOnly session cookies.
+- Session identifier rotation during authentication.
+- Session invalidation during logout.
+- Cross-Site Request Forgery protection.
+- Restricted Cross-Origin Resource Sharing.
+- Role-based endpoint authorization.
+- Server-side report ownership enforcement.
+- Server-side input validation.
+- Restricted analyst account provisioning.
+- Investigation lifecycle restrictions.
+- Database concurrency controls for report modification.
+- Generic authentication error responses.
+- Environment-based configuration.
+- Non-clickable display of suspicious URLs.
+- Frontend warnings against sharing sensitive credentials.
+
+The frontend is not relied upon as the primary authorization boundary.
+
+See [SECURITY.md](SECURITY.md) for detailed security controls, limitations and responsible testing guidance.
+
+## Testing and Quality Assurance
+
+Ngao combines automated frontend tests, backend tests and manual full-stack verification during development.
+
+### Frontend Testing
+
+| Test Suite | Tests |
+|---|---:|
+| ReportForm component | 12 |
+| ProtectedRoute component | 7 |
+| StatusBadge component | 5 |
+| API integration utilities | 8 |
+| Authentication schemas | 19 |
+| Report schemas | 25 |
+| Date formatting utilities | 5 |
+| **Total** | **81** |
+
+The frontend tests cover:
+
+- Form validation.
+- Guided navigation.
+- Preservation of entered information.
+- Conditional financial fields.
+- Report payload generation.
+- Report editing.
+- Protected routes.
+- API and CSRF handling.
+- Status presentation.
+
+Run from `client/`:
 
 ```powershell
-cd client
-npm install
-npm run dev
+npm test
 ```
 
-The Vite development server normally runs at `http://localhost:5173`. This starts the existing interface only; its API configuration, authentication, request schemas and dashboards still require migration before full-stack operation can be claimed.
+Run additional quality checks:
 
-## API reference
+```powershell
+npm run lint
 
-All paths use the `/api` prefix. Login is form-encoded; registration and report write operations use JSON. The report collection endpoints return arrays.
+npm run build
 
-| Method | Endpoint | Access | Success |
-|---|---|---|---|
-| GET | `/api/auth/csrf` | Public | 200 |
-| POST | `/api/auth/register` | Public, CSRF | 201 |
-| POST | `/api/auth/login` | Public, CSRF | 200 |
-| GET | `/api/auth/me` | Authenticated | 200 |
-| POST | `/api/auth/logout` | Session logout, CSRF | 200 |
-| POST | `/api/reports` | Reporter, CSRF | 201 |
-| GET | `/api/reports/mine` | Reporter | 200 |
-| GET | `/api/reports` | Analyst | 200 |
-| GET | `/api/reports/{reportId}` | Owner or analyst | 200 |
-| PUT | `/api/reports/{reportId}` | Owner, submitted, CSRF | 200 |
-| DELETE | `/api/reports/{reportId}` | Owner, submitted, CSRF | 204 |
-| PATCH | `/api/reports/{reportId}/review` | Analyst, CSRF | 200 |
-
-### Testing with Swagger
-
-1. Execute `GET /api/auth/csrf` and copy the returned token into the Swagger **Authorize** dialog.
-2. Register a reporter if necessary; log in using the form-encoded email and password fields.
-3. Execute `GET /api/auth/me` to confirm the session and role.
-4. Generate a fresh CSRF token after login and replace the old authorization value. The browser manages the session cookie.
-5. Execute the desired report operations. Logout and obtain a fresh token when switching accounts.
-
-The CSRF token does not authenticate the user. Swagger's authorization-dialog Logout clears its stored token only; the actual logout endpoint ends the server session.
-
-### Example: submit a fictional report
-
-```json
-{
-  "title": "Suspicious account verification email",
-  "description": "I received an unexpected email asking me to verify my account through an unfamiliar website.",
-  "category": "PHISHING",
-  "platform": "EMAIL",
-  "suspiciousUrl": "https://verification.example/login",
-  "impactTypes": ["NO_CONFIRMED_HARM"],
-  "warningSigns": ["SUSPICIOUS_LINK", "REQUESTED_CREDENTIALS"]
-}
+npm audit
 ```
 
-Submit through `POST /api/reports` with an authenticated reporter session and a valid CSRF header. Use the returned UUID for retrieval and updates. `PUT` accepts a complete report request body.
+### Backend Testing
 
-### Example: analyst assessment
+| Test Class | Tests |
+|---|---:|
+| CreateScamReportRequestTest | 6 |
+| RegisterRequestTest | 6 |
+| ScamReportServiceTest | 4 |
+| ApiSecurityTest | 8 |
+| NgaoApiApplicationTests | 1 |
+| **Total** | **25** |
 
-Start a review using `PATCH /api/reports/{reportId}/review`:
+The backend tests cover:
 
-```json
-{"status":"UNDER_REVIEW","assessmentOutcome":"NOT_ASSESSED"}
-```
+- Request validation.
+- Registration constraints.
+- Business rules.
+- Report ownership.
+- Spring Security authorization.
+- CSRF enforcement.
+- Application initialization.
+- Database connectivity.
 
-Then resolve the same report:
-
-```json
-{"status":"RESOLVED","assessmentOutcome":"SUSPICIOUS"}
-```
-
-### Error handling
-
-| Status | Meaning |
-|---|---|
-| 400 | Invalid input or malformed request |
-| 401 | Authentication required or invalid login |
-| 403 | Insufficient privileges or missing/invalid CSRF token |
-| 404 | Record not found or ownership restriction |
-| 409 | Duplicate account or report-state conflict |
-| 500 | Unexpected server error |
-
-## Security design
-
-The backend uses BCrypt (cost 12), server-managed sessions, HttpOnly cookies, session-ID rotation at login, CSRF protection, restricted CORS, role checks and object-level ownership checks. Server-side validation rejects invalid report fields, unsafe URL schemes and contradictory impact details. The server derives identity from the authenticated account, not from a client-supplied owner ID.
-
-The existing frontend's accessibility, responsive layout, form validation and plain-text suspicious URL display will be revisited during migration. Frontend controls are not substitutes for backend enforcement. Sensitive credential detection, rate limiting and other controls from the previous Express version must not be assumed to exist in the Spring Boot version. See [SECURITY.md](SECURITY.md) for current controls, test evidence and limitations.
-
-## Testing
-
-The backend passed `mvn clean verify` locally on 15 December 2026: **25 tests, zero failures, zero errors, zero skipped**. The executable JAR was built successfully.
-
-| Test class | Tests | Scope |
-|---|---:|---|
-| `CreateScamReportRequestTest` | 6 | Valid and invalid incident input |
-| `RegisterRequestTest` | 6 | Registration and password constraints |
-| `ScamReportServiceTest` | 4 | Mocked business rules and ownership |
-| `ApiSecurityTest` | 8 | MockMvc requests and security filters |
-| `NgaoApiApplicationTests` | 1 | Application context and database connectivity |
-| **Total** | **25** | |
-
-Manual tests through PowerShell, Swagger and pgAdmin also exercised registration, login, report CRUD, financial and non-financial classification, analyst review, ownership isolation, input validation and database persistence.
-
-Run the complete suite from `server/`:
+Run from `server/`:
 
 ```powershell
 mvn clean verify
 ```
 
-PostgreSQL must be running for the context and MockMvc tests. Local context tests currently use the configured database; use a dedicated test database rather than important application data. Keep analyst provisioning disabled during tests. Automated service tests use mocks and the security tests simulate roles; the current suite is not a complete end-to-end or penetration test suite.
+PostgreSQL must be available for application-context and HTTP security tests.
 
-For coursework evidence, capture the successful test summary, Swagger responses, and database queries without passwords, hashes, cookies, CSRF tokens or private data. Final submission also needs React-based CRUD and validation demonstrations, which remain outstanding.
+Keep analyst provisioning disabled during testing.
 
-## Development workflow and CI
+Use a dedicated test database where possible rather than pointing tests at important application data.
 
-Ngao follows GitHub Flow: feature branch → local verification → meaningful commits → push → pull request → CI checks → review → merge into `main`.
+### Verified Development Results
 
-The backend workflow in `.github/workflows/backend-ci.yml` is configured to run on pushes to `main` and feature branches, and pull requests to `main`. It sets up Java 17 and Maven, starts an isolated PostgreSQL 18 service database, and runs `mvn clean verify` in `server/`. Its database credentials are disposable test fixtures, not production secrets.
+| Quality Indicator | Recorded Result |
+|---|---|
+| Frontend automated tests | 81 passed |
+| Backend automated tests | 25 passed |
+| Combined automated tests | 106 passed |
+| Frontend production build | Successful |
+| Maven packaging | Successful |
+| ESLint | Passed |
+| Clean npm installation | Successful |
+| npm dependency audit | 0 reported vulnerabilities |
 
-Remote CI execution is not yet confirmed. The first run must pass before the current PR is merged. Frontend CI, required status checks/branch protection (subject to repository settings), dependency automation and CD remain planned.
+These results were recorded during development on 16 December 2026.
 
-## Roadmap and limitations
+The automated suites do not constitute comprehensive end-to-end testing, penetration testing or an independent security audit.
 
-- [x] Static and Node.js prototype
-- [x] Spring Boot foundation and PostgreSQL persistence
-- [x] Authentication, authorization and report CRUD API
-- [x] Analyst investigation workflow
-- [x] Swagger UI and manual backend tests
-- [x] 25 passing local automated tests
-- [x] Backend CI configuration and environment template
-- [ ] Confirm updated Swagger response documentation and remote CI
-- [ ] Merge backend feature branch
-- [ ] React integration, forms, dashboard updates and session/CSRF handling
-- [ ] Tailwind CSS redesign, responsive and accessibility verification
-- [ ] Frontend CI, end-to-end testing and final demonstration evidence
-- [ ] Deployment, CD and project release
+## Performance Optimization
 
-Future security and product improvements include rate limiting, credential detection, password recovery, email verification, analyst MFA, audit logging, versioned migrations, secure evidence attachments, notifications and threat intelligence. No AI-based or automated maliciousness determination is implemented. The application does not yet have a production-ready security or privacy posture.
+Ngao implements route-based code splitting using React.lazy and Suspense.
+
+Public pages, authentication interfaces and protected workspaces are loaded on demand.
+
+The homepage remains part of the eagerly loaded application.
+
+### Recorded Bundle Improvements
+
+| Metric | Before | After | Reduction |
+|---|---:|---:|---:|
+| Main JavaScript bundle | 580.49 kB | 312.52 kB | 46.2% |
+| Gzipped main JavaScript bundle | 169.23 kB | 97.83 kB | 42.2% |
+| CSS bundle | 62.70 kB | 44.81 kB | 28.5% |
+
+These figures compare recorded build outputs at different development milestones. They describe bundle sizes, not measured page-loading times or total network transfers.
+
+Additional improvements include:
+
+- Centralized design tokens.
+- Tailwind-based styling.
+- Removal of individual legacy page stylesheets.
+- Removal of unused components.
+- Consolidated accessibility and reduced-motion rules.
+- Reusable layout and reporting components.
+
+## Development Workflow and CI
+
+Ngao follows GitHub Flow.
+
+```mermaid
+flowchart LR
+    A[Main Branch] --> B[Feature Branch]
+    B --> C[Development]
+    C --> D[Local Testing]
+    D --> E[Commit and Push]
+    E --> F[Pull Request]
+    F --> G[Continuous Integration]
+    G --> H[Review and Merge]
+    H --> A
+```
+
+### Continuous Integration
+
+GitHub Actions workflows are configured for frontend and backend verification.
+
+Frontend CI includes:
+
+- Node.js environment setup.
+- Reproducible dependency installation.
+- ESLint.
+- Automated frontend tests.
+- Dependency vulnerability auditing.
+- Production build verification.
+
+Backend CI includes:
+
+- Java 17 and Maven setup.
+- Isolated PostgreSQL test service.
+- Automated backend testing.
+- Maven build verification.
+
+The application is developed and demonstrated locally. Continuous deployment and public hosting are outside the current academic scope.
+
+### Development Milestones
+
+- [x] Static web prototype.
+- [x] Node.js prototype.
+- [x] Spring Boot backend implementation.
+- [x] PostgreSQL persistence.
+- [x] REST API and full-stack CRUD.
+- [x] Authentication and authorization.
+- [x] React and Spring Boot integration.
+- [x] Tailwind CSS redesign.
+- [x] Guided incident reporting.
+- [x] Reporter workspace.
+- [x] Analyst investigation workspace.
+- [x] Automated frontend and backend testing.
+- [x] Route-based performance optimization.
+- [x] GitHub Actions CI configuration.
+- [x] Frontend dependency remediation.
+
+## Limitations and Future Improvements
+
+Ngao is intentionally scoped as an academic software engineering project.
+
+The application currently does not provide:
+
+- Official cybercrime reporting integration.
+- Automated forensic analysis.
+- Automated threat intelligence or URL reputation checks.
+- Evidence attachment uploads.
+- Multi-factor authentication.
+- Automated password recovery.
+- Email verification.
+- Comprehensive server-side credential detection.
+- Authentication rate limiting.
+- Persistent security audit trails.
+- Public production hosting.
+
+Potential future improvements include:
+
+- Secure evidence handling.
+- Enhanced investigation accountability.
+- Privacy and data retention policies.
+- Versioned database migrations.
+- Expanded automated dashboard and end-to-end testing.
+- Production infrastructure and deployment security.
+
+These improvements are not prerequisites for the current academic demonstration.
 
 ## Disclaimer
 
-Ngao is an educational project. It does not replace law enforcement, banks, telecommunications providers, incident-response teams or professional forensic investigations. People experiencing active compromise or financial loss should contact the relevant official authorities and service providers.
+Ngao is an educational software engineering and cybersecurity project.
+
+The platform does not replace law enforcement, financial institutions, telecommunications providers, incident-response teams or professional digital forensic investigations.
+
+Assessments recorded by Safety Analysts are preliminary and do not constitute official findings of fraud or criminal activity.
+
+Only fictional information should be used during development, testing and academic demonstrations.
 
 ## Author
 
-**Mitchelle Anduru** — Software Engineering, AUCA | Cybersecurity | Digital Inclusion
+**Mitchelle Anduru**
 
-The project was developed incrementally to practise full-stack engineering, relational data modelling, secure software design, testing and collaborative development workflows.
+Software Engineering  
+Adventist University of Central Africa (AUCA)
 
-## License and acknowledgement
+Interests: Software Engineering, Cybersecurity, Digital Forensics and Technology Governance.
 
-Ngao is currently intended for academic and educational use. No new license is granted by this README; consult the repository's license terms, if any. The project emphasises understanding each component and documenting the decisions made throughout development.
+GitHub: https://github.com/iamanduru
+
+## License
+
+Ngao is developed for academic and educational purposes.
+
+No additional license rights are granted by this README. Refer to any license terms provided in the repository.
