@@ -1,49 +1,55 @@
-import "./PageLoader.css";
+import { LoaderCircle } from "lucide-react";
 
+
+/* =========================================
+   REUSABLE PAGE LOADER
+========================================= */
 
 function PageLoader({
     message = "Loading..."
 }) {
 
     return (
+        <div
+            className="
+                flex min-h-[50vh] w-full
+                items-center justify-center
+                bg-canvas px-6 py-16
+            "
+        >
 
-        <main className="page-loader">
+            <div
+                role="status"
+                aria-live="polite"
+                className="
+                    flex max-w-sm flex-col
+                    items-center gap-4 text-center
+                "
+            >
 
-            <div className="container">
+                <LoaderCircle
+                    size={42}
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                    className="
+                        animate-spin text-brand
+                        motion-reduce:animate-none
+                    "
+                />
 
-                <div
-                    className="page-loader-content"
-                    role="status"
-                    aria-live="polite"
-                >
+                <p className="m-0! text-base font-semibold text-ink-strong">
+                    {message}
+                </p>
 
-                    <div
-                        className="loader-spinner"
-                        aria-hidden="true"
-                    />
-
-
-                    <div>
-
-                        <p className="eyebrow">
-                            NGAO
-                        </p>
-
-                        <p>
-                            {message}
-                        </p>
-
-                    </div>
-
-                </div>
+                <p className="m-0! text-sm text-ink-muted">
+                    Please wait a moment.
+                </p>
 
             </div>
 
-        </main>
-
+        </div>
     );
 
 }
-
 
 export default PageLoader;

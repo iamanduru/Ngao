@@ -1,54 +1,27 @@
 import React from "react";
-
 import ReactDOM from "react-dom/client";
-
 import { BrowserRouter } from "react-router-dom";
 
 import App from "./App.jsx";
-
 import AuthProvider from "./context/AuthProvider.jsx";
 
-
-/* =========================================
-   TYPOGRAPHY
-========================================= */
-
+// Application typography
 import "@fontsource-variable/exo-2";
 
-
-/* =========================================
-   DESIGN SYSTEM
-========================================= */
-
+// Design system
 import "./styles/variables.css";
-
 import "./styles/tailwind.css";
-
 import "./styles/globals.css";
 
-import "./styles/animations.css";
-
-
-/* =========================================
-   APPLICATION ROOT
-========================================= */
-
+// Application root
 ReactDOM.createRoot(
     document.getElementById("root")
 ).render(
-
     <React.StrictMode>
-
         <BrowserRouter>
-
             <AuthProvider>
-
                 <App />
-
             </AuthProvider>
-
         </BrowserRouter>
-
     </React.StrictMode>
-
 );

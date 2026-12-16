@@ -1,17 +1,27 @@
 import {
     useEffect,
     useMemo,
+    useRef,
     useState
 } from "react";
 
-import { useNavigate } from "react-router-dom";
-
-import { useAuth } from "../hooks/useAuth.js";
+import {
+    Search,
+    RefreshCw,
+    ArrowLeft,
+    ArrowRight,
+    ClipboardList,
+    CircleAlert,
+    CircleCheck,
+    LoaderCircle,
+    FileText,
+    Info,
+    X,
+    Check
+} from "lucide-react";
 
 import { apiRequest } from "../services/api.js";
-
 import StatusBadge from "../components/ui/StatusBadge.jsx";
-
 import { formatDate } from "../utils/formatDate.js";
 
 import {
@@ -22,11 +32,9 @@ import {
     warningSigns
 } from "../schemas/reportSchema.js";
 
-import "./AnalystDashboard.css";
-
 
 /* =========================================
-   INVESTIGATION STATUS
+   INVESTIGATION CONFIGURATION
 ========================================= */
 
 const reportStatuses = {
@@ -36,7 +44,6 @@ const reportStatuses = {
     WITHDRAWN: "Withdrawn"
 };
 
-
 const assessmentLabels = {
     NOT_ASSESSED: "Not yet assessed",
     SUSPICIOUS: "Suspicious",
@@ -44,16 +51,71 @@ const assessmentLabels = {
     INCONCLUSIVE: "Inconclusive"
 };
 
-
 const finalOutcomes = {
     SUSPICIOUS: "Suspicious",
     NOT_SUSPICIOUS: "Not suspicious",
     INCONCLUSIVE: "Inconclusive"
 };
 
+const assessmentStyles = {
+    NOT_ASSESSED: "text-ink-muted",
+    SUSPICIOUS: "text-danger",
+    NOT_SUSPICIOUS: "text-success",
+    INCONCLUSIVE: "text-warning"
+};
+
+const outcomeDescriptions = {
+    SUSPICIOUS:
+        "The reported information indicates suspicious activity.",
+
+    NOT_SUSPICIOUS:
+        "The available information does not indicate suspicious activity.",
+
+    INCONCLUSIVE:
+        "There is insufficient information to reach a reliable assessment."
+};
+
 
 /* =========================================
-   FETCH REPORTS
+   SHARED TAILWIND STYLES
+========================================= */
+
+const primaryAction = `
+    inline-flex min-h-11 items-center justify-center
+    gap-2 rounded-control border-0 bg-brand
+    px-5 py-3 text-sm font-semibold text-white!
+    no-underline transition-colors
+    hover:bg-brand-dark
+    disabled:cursor-not-allowed
+    disabled:opacity-50
+`;
+
+const secondaryAction = `
+    inline-flex min-h-11 items-center justify-center
+    gap-2 rounded-control border-0 bg-panel-muted
+    px-4 py-2.5 text-sm font-medium text-ink!
+    transition-colors hover:bg-line
+    disabled:cursor-not-allowed
+    disabled:opacity-50
+`;
+
+const textAction = `
+    inline-flex min-h-10 items-center justify-center
+    gap-2 rounded-control border-0 bg-transparent
+    px-3 py-2 text-sm font-medium text-brand!
+    hover:bg-brand-light
+    disabled:cursor-not-allowed
+    disabled:opacity-50
+`;
+
+const filterClass = `
+    min-h-12! w-full! rounded-control!
+    border-0! bg-canvas! px-4! text-sm
+`;
+
+
+/* =========================================
+   API FUNCTIONS
 ========================================= */
 
 async function fetchAllReports() {
@@ -67,7 +129,196 @@ async function fetchAllReports() {
     }
 
     return data;
+}
 
+
+function getErrorMessage(error, fallback) {
+
+    if (error.status === 401) {
+        return "Your session has expired. Please sign in again.";
+    }
+
+    if (error.status === 403) {
+        return "Access denied. Verify your analyst session.";
+    }
+
+    return error.message || fallback;
+}
+
+
+/* =========================================
+   ASSESSMENT LABEL
+========================================= */
+
+function AssessmentLabel({ outcome }) {
+
+    return (
+        <span
+            className={`
+                text-sm font-medium
+                ${assessmentStyles[outcome] ?? "text-ink-muted"}
+            `}
+        >
+            {assessmentLabels[outcome] ?? "Not available"}
+        </span>
+    );
+}
+
+
+/* =========================================
+   INVESTIGATION STATISTICS
+========================================= */
+
+function InvestigationStatistics({ reports }) {
+
+    const statistics = [
+        {
+            label: "Total incidents",
+            value: reports?.length,
+            description: "All recorded reports",
+            style: "text-ink-strong"
+        },
+        {
+            label: "Awaiting review",
+            value: reports?.filter(
+                report => report.status === "SUBMITTED"
+            ).length,
+            description: "Newly submitted reports",
+            style: "text-brand"
+        },
+        {
+            label: "Under review",
+            value: reports?.filter(
+                report => report.status === "UNDER_REVIEW"
+            ).length,
+            description: "Review in progress",
+            style: "text-warning"
+        },
+        {
+            label: "Resolved",
+            value: reports?.filter(
+                report => report.status === "RESOLVED"
+            ).length,
+            description: "Completed assessments",
+            style: "text-success"
+        }
+    ];
+
+    return (
+        <section
+            aria-label="Investigation statistics"
+            className="grid grid-cols-2 gap-4 xl:grid-cols-4"
+        >
+            {statistics.map(item => (
+                <article
+                    key={item.label}
+                    className="flex min-w-0 flex-col gap-4 rounded-section bg-panel p-5 sm:p-6"
+                >
+                    <span className="text-sm font-medium text-ink-muted">
+                        {item.label}
+                    </span>
+
+                    <strong
+                        className={`
+                            text-4xl font-semibold leading-none
+                            tracking-tight tabular-nums sm:text-5xl
+                            ${item.style}
+                        `}
+                    >
+                        {item.value ?? "—"}
+                    </strong>
+
+                    <span className="text-xs leading-relaxed text-ink-muted">
+                        {item.description}
+                    </span>
+                </article>
+            ))}
+        </section>
+    );
+}
+
+
+/* =========================================
+   FEEDBACK MESSAGE
+========================================= */
+
+function FeedbackMessage({
+    message,
+    type = "error",
+    onDismiss
+}) {
+
+    if (!message) return null;
+
+    const isError = type === "error";
+    const Icon = isError ? CircleAlert : CircleCheck;
+
+    return (
+        <div
+            role={isError ? "alert" : "status"}
+            className={`
+                flex items-start gap-3 rounded-card
+                p-4 text-sm
+                ${isError
+                    ? "bg-danger-soft text-danger"
+                    : "bg-success-soft text-success"}
+            `}
+        >
+            <Icon
+                size={20}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+            />
+
+            <span className="min-w-0 flex-1 leading-relaxed">
+                {message}
+            </span>
+
+            {onDismiss && (
+                <button
+                    type="button"
+                    onClick={onDismiss}
+                    aria-label="Dismiss message"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-control border-0 bg-transparent text-current hover:bg-black/5"
+                >
+                    <X size={17} aria-hidden="true" />
+                </button>
+            )}
+        </div>
+    );
+}
+
+
+/* =========================================
+   REUSABLE FILTER
+========================================= */
+
+function FilterSelect({
+    label,
+    allLabel,
+    value,
+    options,
+    onChange
+}) {
+
+    return (
+        <select
+            aria-label={label}
+            value={value}
+            onChange={event => onChange(event.target.value)}
+            className={filterClass}
+        >
+            <option value="ALL">
+                {allLabel}
+            </option>
+
+            {Object.entries(options).map(([key, name]) => (
+                <option key={key} value={key}>
+                    {name}
+                </option>
+            ))}
+        </select>
+    );
 }
 
 
@@ -75,28 +326,191 @@ async function fetchAllReports() {
    REUSABLE DETAIL FIELD
 ========================================= */
 
-function DetailField({ label, value }) {
+function DetailField({ label, value, mono = false }) {
 
     return (
-        <div>
-            <span>{label}</span>
-            <strong>{value ?? "Not provided"}</strong>
+        <div className="flex min-w-0 flex-col gap-2">
+
+            <dt className="text-xs font-semibold text-ink-muted">
+                {label}
+            </dt>
+
+            <dd
+                className={`
+                    m-0! whitespace-pre-wrap
+                    [overflow-wrap:anywhere]
+                    text-sm leading-relaxed text-ink-strong
+                    ${mono ? "font-mono" : ""}
+                `}
+            >
+                {value == null || value === ""
+                    ? "Not provided"
+                    : value}
+            </dd>
+
         </div>
     );
-
 }
 
 
 /* =========================================
-   REPORT REVIEW CARD
+   DETAIL SECTION
 ========================================= */
 
-function ReportReviewCard({
+function DetailSection({ title, children }) {
+
+    return (
+        <section className="flex min-w-0 flex-col gap-5 rounded-section bg-panel p-5 sm:p-7">
+
+            <h2 className="m-0! text-lg font-semibold tracking-tight sm:text-xl">
+                {title}
+            </h2>
+
+            {children}
+
+        </section>
+    );
+}
+
+
+/* =========================================
+   IMPACT AND WARNING SIGN TAGS
+========================================= */
+
+function DetailTags({
+    values,
+    labels,
+    emptyMessage = "None recorded"
+}) {
+
+    if (!values?.length) {
+        return (
+            <p className="m-0! text-sm text-ink-muted">
+                {emptyMessage}
+            </p>
+        );
+    }
+
+    return (
+        <div className="flex flex-wrap gap-2">
+
+            {values.map(value => (
+                <span
+                    key={value}
+                    className="rounded-full bg-panel-muted px-3 py-2 text-xs font-medium text-ink"
+                >
+                    {labels[value] ?? value}
+                </span>
+            ))}
+
+        </div>
+    );
+}
+
+
+/* =========================================
+   INVESTIGATION PROGRESS
+========================================= */
+
+function InvestigationProgress({ status }) {
+
+    const stages = [
+        ["SUBMITTED", "Submitted"],
+        ["UNDER_REVIEW", "Under Review"],
+        ["RESOLVED", "Resolved"]
+    ];
+
+    const activeIndex = stages.findIndex(
+        ([value]) => value === status
+    );
+
+    if (activeIndex === -1) {
+        return (
+            <div className="rounded-section bg-panel p-5">
+                <StatusBadge status={status} />
+            </div>
+        );
+    }
+
+    return (
+        <ol
+            aria-label="Investigation progress"
+            className="m-0! grid list-none grid-cols-3 gap-3 rounded-section bg-panel p-5! sm:p-7!"
+        >
+            {stages.map(([value, label], index) => {
+
+                const completed =
+                    index < activeIndex || status === "RESOLVED";
+
+                const active = index === activeIndex;
+
+                return (
+                    <li
+                        key={value}
+                        aria-current={active ? "step" : undefined}
+                        className="flex min-w-0 flex-col gap-3"
+                    >
+                        <div className="flex flex-col items-center gap-2 sm:flex-row">
+
+                            <span
+                                className={`
+                                    flex size-9 shrink-0 items-center
+                                    justify-center rounded-full
+                                    text-sm font-semibold
+                                    ${completed
+                                        ? "bg-success-soft text-success"
+                                        : active
+                                            ? "bg-brand text-white"
+                                            : "bg-panel-muted text-ink-muted"}
+                                `}
+                            >
+                                {completed
+                                    ? <Check size={17} aria-hidden="true" />
+                                    : index + 1}
+                            </span>
+
+                            <span
+                                className={`
+                                    text-center text-xs font-medium
+                                    sm:text-left sm:text-sm
+                                    ${active
+                                        ? "text-ink-strong"
+                                        : "text-ink-muted"}
+                                `}
+                            >
+                                {label}
+                            </span>
+
+                        </div>
+
+                        <div
+                            className={`
+                                h-1 rounded-full
+                                ${completed
+                                    ? "bg-success"
+                                    : active
+                                        ? "bg-brand"
+                                        : "bg-panel-muted"}
+                            `}
+                        />
+
+                    </li>
+                );
+            })}
+        </ol>
+    );
+}
+
+
+/* =========================================
+   INVESTIGATION ACTION PANEL
+========================================= */
+
+function InvestigationActions({
     report,
-    expanded,
     busy,
     updating,
-    onToggle,
+    requiresRefresh,
     onReview
 }) {
 
@@ -109,163 +523,409 @@ function ReportReviewCard({
     const canResolve =
         report.status === "UNDER_REVIEW";
 
+    const validOutcome =
+        Object.hasOwn(finalOutcomes, selectedOutcome);
+
+    const actionsDisabled =
+        busy || requiresRefresh;
+
 
     async function startReview() {
+
+        if (actionsDisabled || !canStartReview) {
+            return;
+        }
 
         await onReview(
             report.id,
             "UNDER_REVIEW",
             "NOT_ASSESSED"
         );
-
     }
 
 
     async function resolveReview() {
 
-        if (!Object.hasOwn(finalOutcomes, selectedOutcome)) {
+        if (
+            actionsDisabled ||
+            !canResolve ||
+            !validOutcome
+        ) {
             return;
         }
 
         const confirmed = window.confirm(
-            "Resolve this investigation with the selected assessment? " +
+            `Resolve this investigation as "${finalOutcomes[selectedOutcome]}"?\n\n` +
             "The assessment cannot be changed through the current workflow."
         );
 
-        if (!confirmed) {
-            return;
-        }
+        if (!confirmed) return;
 
         await onReview(
             report.id,
             "RESOLVED",
             selectedOutcome
         );
-
     }
 
 
     return (
+        <section className="flex min-w-0 flex-col gap-5 rounded-section bg-panel p-5 sm:p-6">
 
-        <article className="report-review-card">
+            <h2 className="m-0! text-lg font-semibold">
+                Investigation actions
+            </h2>
 
-            {/* REPORT HEADER */}
 
-            <div className="report-card-top">
+            {requiresRefresh && (
+                <div
+                    role="alert"
+                    className="rounded-card bg-warning-soft p-4 text-sm leading-relaxed text-warning"
+                >
+                    This report may have changed.
+                    Refresh its information before continuing.
+                </div>
+            )}
 
-                <div>
 
-                    <span className="report-id">
-                        {report.id}
-                    </span>
+            {/* SUBMITTED REPORT */}
 
-                    <h3>{report.title}</h3>
+            {canStartReview && (
+                <>
+                    <p className="m-0! text-sm leading-relaxed text-ink-muted">
+                        Start reviewing the reported incident.
+                        Once the review begins, the reporter
+                        will no longer be able to edit or
+                        delete this report.
+                    </p>
+
+                    <button
+                        type="button"
+                        disabled={actionsDisabled}
+                        onClick={startReview}
+                        className={primaryAction}
+                    >
+                        {updating ? (
+                            <LoaderCircle
+                                size={17}
+                                className="animate-spin motion-reduce:animate-none"
+                                aria-hidden="true"
+                            />
+                        ) : (
+                            <ArrowRight size={17} aria-hidden="true" />
+                        )}
+
+                        {updating
+                            ? "Starting investigation..."
+                            : "Start investigation"}
+                    </button>
+                </>
+            )}
+
+
+            {/* UNDER REVIEW */}
+
+            {canResolve && (
+                <>
+                    <p className="m-0! text-sm leading-relaxed text-ink-muted">
+                        Select the preliminary assessment
+                        that best reflects the available
+                        reported information.
+                    </p>
+
+                    <fieldset className="m-0! flex min-w-0 flex-col gap-3 border-0! p-0!">
+
+                        <legend className="mb-3 text-sm font-semibold text-ink-strong">
+                            Final assessment outcome
+                        </legend>
+
+                        {Object.entries(finalOutcomes).map(
+                            ([value, label]) => {
+
+                                const selected =
+                                    selectedOutcome === value;
+
+                                return (
+                                    <label
+                                        key={value}
+                                        className={`
+                                            flex cursor-pointer items-start
+                                            gap-3 rounded-card p-4
+                                            transition-colors
+                                            ${selected
+                                                ? "bg-brand-light"
+                                                : "bg-canvas hover:bg-panel-muted"}
+                                            ${actionsDisabled
+                                                ? "cursor-not-allowed opacity-60"
+                                                : ""}
+                                        `}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name={`assessment-${report.id}`}
+                                            value={value}
+                                            checked={selected}
+                                            disabled={actionsDisabled}
+                                            onChange={() =>
+                                                setSelectedOutcome(value)
+                                            }
+                                            className="mt-1 h-4! min-h-0! w-4! shrink-0 p-0!"
+                                        />
+
+                                        <span className="flex min-w-0 flex-col gap-2">
+
+                                            <strong className="text-sm font-semibold text-ink-strong">
+                                                {label}
+                                            </strong>
+
+                                            <span className="text-xs leading-relaxed text-ink-muted">
+                                                {outcomeDescriptions[value]}
+                                            </span>
+
+                                        </span>
+                                    </label>
+                                );
+                            }
+                        )}
+
+                    </fieldset>
+
+                    <button
+                        type="button"
+                        disabled={
+                            actionsDisabled || !validOutcome
+                        }
+                        onClick={resolveReview}
+                        className={primaryAction}
+                    >
+                        {updating ? (
+                            <LoaderCircle
+                                size={17}
+                                className="animate-spin motion-reduce:animate-none"
+                                aria-hidden="true"
+                            />
+                        ) : (
+                            <Check size={17} aria-hidden="true" />
+                        )}
+
+                        {updating
+                            ? "Resolving investigation..."
+                            : "Resolve investigation"}
+                    </button>
+
+                    <p className="m-0! text-xs leading-relaxed text-ink-muted">
+                        The selected outcome will be recorded
+                        when the investigation is resolved.
+                        This action cannot be reversed through
+                        the current workflow.
+                    </p>
+                </>
+            )}
+
+
+            {/* COMPLETED INVESTIGATION */}
+
+            {report.status === "RESOLVED" && (
+                <div className="flex flex-col gap-3 rounded-card bg-success-soft p-4">
+
+                    <div className="flex items-center gap-2 text-success">
+
+                        <CircleCheck size={20} aria-hidden="true" />
+
+                        <strong className="text-sm font-semibold">
+                            Investigation completed
+                        </strong>
+
+                    </div>
+
+                    <p className="m-0! text-xs leading-relaxed text-ink-muted">
+                        The assessment has been recorded.
+                        No further investigation actions
+                        are available.
+                    </p>
 
                 </div>
-
-                <StatusBadge status={report.status} />
-
-            </div>
+            )}
 
 
-            {/* REPORT METADATA */}
+            {/* OTHER TERMINAL STATUS */}
 
-            <div className="report-meta">
+            {!canStartReview &&
+                !canResolve &&
+                report.status !== "RESOLVED" && (
 
-                <span>
-                    {scamCategories[report.category]
-                        ?? report.category}
-                </span>
+                <p className="m-0! text-sm leading-relaxed text-ink-muted">
+                    No further investigation actions
+                    are available for this report.
+                </p>
 
-                <span>
-                    {platforms[report.platform]
-                        ?? report.platform}
-                </span>
-
-                <span>
-                    Submitted by{" "}
-                    {report.reporterName ?? "Unknown reporter"}
-                </span>
-
-                <span>
-                    {formatDate(report.createdAt)}
-                </span>
-
-            </div>
+            )}
 
 
-            {/* ASSESSMENT OUTCOME */}
+            {/* ASSESSMENT LIMITATION */}
 
-            <div className="analyst-assessment-summary">
+            <div className="flex items-start gap-3 pt-2">
 
-                <span>Assessment</span>
+                <Info
+                    size={17}
+                    className="mt-0.5 shrink-0 text-ink-muted"
+                    aria-hidden="true"
+                />
 
-                <strong>
-                    {assessmentLabels[report.assessmentOutcome]
-                        ?? "Not available"}
-                </strong>
+                <p className="m-0! text-xs leading-relaxed text-ink-muted">
+                    Ngao assessments are preliminary.
+                    They do not constitute official findings
+                    of fraud or criminal activity.
+                </p>
 
             </div>
 
-
-            {/* INCIDENT DESCRIPTION */}
-
-            <p className="report-description">
-                {report.description}
-            </p>
+        </section>
+    );
+}
 
 
-            {/* DETAILS BUTTON */}
+/* =========================================
+   DEDICATED INCIDENT DETAIL VIEW
+========================================= */
 
-            <div className="report-card-actions">
+function InvestigationDetail({
+    report,
+    busy,
+    updating,
+    refreshing,
+    requiresRefresh,
+    pageError,
+    actionMessage,
+    onBack,
+    onRefresh,
+    onReview,
+    onDismissError,
+    onDismissMessage
+}) {
+
+    const headingRef = useRef(null);
+
+    useEffect(() => {
+        headingRef.current?.focus();
+    }, []);
+
+    const hasFinancialLoss =
+        report.financialLossOccurred ||
+        report.impactTypes?.includes("FINANCIAL_LOSS");
+
+    return (
+        <main className="mx-auto flex max-w-app flex-col gap-7 px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
+
+            {/* NAVIGATION */}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
 
                 <button
                     type="button"
-                    className="details-button"
-                    onClick={onToggle}
-                    aria-expanded={expanded}
-                    aria-controls={`details-${report.id}`}
+                    disabled={busy}
+                    onClick={onBack}
+                    className={textAction}
                 >
-                    {expanded
-                        ? "Hide Details"
-                        : "View Details"}
+                    <ArrowLeft size={17} aria-hidden="true" />
+                    Back to investigations
                 </button>
 
-                {report.status === "RESOLVED" && (
-                    <span className="analyst-closed-label">
-                        Investigation completed
-                    </span>
-                )}
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={onRefresh}
+                    className={secondaryAction}
+                >
+                    <RefreshCw
+                        size={16}
+                        className={
+                            refreshing
+                                ? "animate-spin motion-reduce:animate-none"
+                                : ""
+                        }
+                        aria-hidden="true"
+                    />
+
+                    {refreshing ? "Refreshing..." : "Refresh report"}
+                </button>
 
             </div>
 
 
-            {/* EXPANDED REPORT DETAILS */}
+            {/* INCIDENT HEADER */}
 
-            <div
-                className="report-details-panel"
-                id={`details-${report.id}`}
-                hidden={!expanded}
-            >
+            <header className="flex flex-col gap-4">
 
-                {expanded && (
+                <div className="flex flex-wrap items-center gap-3">
 
-                    <>
+                    <StatusBadge status={report.status} />
 
-                        <div className="report-detail-grid">
+                    <span className="text-xs font-medium text-ink-muted">
+                        {scamCategories[report.category]
+                            ?? report.category}
+                    </span>
+
+                </div>
+
+                <h1
+                    ref={headingRef}
+                    tabIndex={-1}
+                    className="m-0! text-[clamp(1.8rem,4vw,2.8rem)] font-semibold leading-tight! tracking-tight [overflow-wrap:anywhere]"
+                >
+                    {report.title}
+                </h1>
+
+                <p className="m-0! break-all font-mono text-xs text-ink-muted">
+                    Reference: {report.id}
+                </p>
+
+            </header>
+
+
+            {/* SERVER FEEDBACK */}
+
+            <FeedbackMessage
+                message={pageError}
+                onDismiss={onDismissError}
+            />
+
+            <FeedbackMessage
+                message={actionMessage}
+                type="success"
+                onDismiss={onDismissMessage}
+            />
+
+
+            {/* INVESTIGATION LIFECYCLE */}
+
+            <InvestigationProgress status={report.status} />
+
+
+            {/* CASE REVIEW WORKSPACE */}
+
+            <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+
+
+                {/* INCIDENT INFORMATION */}
+
+                <div className="flex min-w-0 flex-col gap-5">
+
+                    <DetailSection title="Incident description">
+
+                        <p className="m-0! whitespace-pre-wrap [overflow-wrap:anywhere] text-sm leading-relaxed text-ink sm:text-base">
+                            {report.description}
+                        </p>
+
+                    </DetailSection>
+
+
+                    <DetailSection title="Reported information">
+
+                        <dl className="m-0! grid gap-6 sm:grid-cols-2">
 
                             <DetailField
-                                label="Reporter"
-                                value={report.reporterName}
-                            />
-
-                            <DetailField
-                                label="Reporter Reference"
-                                value={report.reporterId}
-                            />
-
-                            <DetailField
-                                label="Category"
+                                label="Scam category"
                                 value={
                                     scamCategories[report.category]
                                     ?? report.category
@@ -273,7 +933,7 @@ function ReportReviewCard({
                             />
 
                             <DetailField
-                                label="Platform"
+                                label="Communication platform"
                                 value={
                                     platforms[report.platform]
                                     ?? report.platform
@@ -281,345 +941,415 @@ function ReportReviewCard({
                             />
 
                             <DetailField
-                                label="Sender / Source"
+                                label="Sender or source"
                                 value={report.senderOrSource}
                             />
 
                             <DetailField
-                                label="Incident Date"
+                                label="Incident date"
                                 value={report.incidentDate}
                             />
 
                             <DetailField
-                                label="Submitted"
+                                label="Submitted on"
                                 value={formatDate(report.createdAt)}
                             />
 
                             <DetailField
-                                label="Last Updated"
+                                label="Last updated"
                                 value={formatDate(report.updatedAt)}
                             />
 
-                        </div>
+                        </dl>
+
+                    </DetailSection>
 
 
-                        {/* SUSPICIOUS URL */}
+                    {/* SUSPICIOUS URL */}
 
-                        {report.suspiciousUrl && (
+                    {report.suspiciousUrl && (
+                        <DetailSection title="Reported suspicious URL">
 
-                            <div className="analyst-url-section">
+                            <div className="flex min-w-0 flex-col gap-3 rounded-card bg-canvas p-4">
 
-                                <span>
-                                    Reported suspicious URL
-                                </span>
-
-                                <code>
+                                <code className="break-all font-mono text-xs leading-relaxed text-ink sm:text-sm">
                                     {report.suspiciousUrl}
                                 </code>
 
-                                <small>
+                                <p className="m-0! text-xs leading-relaxed text-ink-muted">
                                     Displayed as plain text for safety.
-                                    Do not open unfamiliar links during review.
-                                </small>
+                                    Do not open unfamiliar links
+                                    while reviewing reports.
+                                </p>
 
                             </div>
 
-                        )}
+                        </DetailSection>
+                    )}
 
 
-                        {/* INCIDENT IMPACT */}
+                    {/* INCIDENT IMPACT */}
 
-                        <div className="analyst-warning-section">
+                    <DetailSection title="Reported incident impact">
 
-                            <span className="detail-section-label">
-                                Reported incident impact
-                            </span>
+                        <DetailTags
+                            values={report.impactTypes}
+                            labels={impactTypes}
+                            emptyMessage="No impact information provided."
+                        />
 
-                            <div className="warning-tags">
-
-                                {(report.impactTypes ?? []).map(
-                                    impact => (
-
-                                        <span key={impact}>
-
-                                            {impactTypes[impact]
-                                                ?? impact}
-
-                                        </span>
-
-                                    )
-                                )}
-
-                                {!report.impactTypes?.length && (
-                                    <span>No impact information provided</span>
-                                )}
-
-                            </div>
-
-                        </div>
+                    </DetailSection>
 
 
-                        {/* FINANCIAL LOSS INFORMATION */}
+                    {/* FINANCIAL INFORMATION */}
 
-                        {report.financialLossOccurred && (
+                    {hasFinancialLoss && (
+                        <DetailSection title="Reported financial loss">
 
-                            <section className="analyst-financial-section">
+                            <dl className="m-0! grid gap-6 sm:grid-cols-2">
 
-                                <h4>Reported financial loss</h4>
+                                <DetailField
+                                    label="Amount lost"
+                                    value={
+                                        report.amountLost != null
+                                            ? report.amountLost
+                                            : "Amount unknown"
+                                    }
+                                />
 
-                                <div className="report-detail-grid">
+                                <DetailField
+                                    label="Currency"
+                                    value={report.currency}
+                                />
 
-                                    <DetailField
-                                        label="Amount Lost"
-                                        value={
-                                            report.amountLost != null
-                                                ? report.amountLost
-                                                : "Unknown"
-                                        }
-                                    />
+                                <DetailField
+                                    label="Payment method"
+                                    value={
+                                        paymentMethods[report.paymentMethod]
+                                        ?? report.paymentMethod
+                                    }
+                                />
 
-                                    <DetailField
-                                        label="Currency"
-                                        value={report.currency}
-                                    />
+                            </dl>
 
-                                    <DetailField
-                                        label="Payment Method"
-                                        value={
-                                            paymentMethods[report.paymentMethod]
-                                            ?? report.paymentMethod
-                                        }
-                                    />
-
-                                </div>
-
-                            </section>
-
-                        )}
+                        </DetailSection>
+                    )}
 
 
-                        {/* WARNING SIGNS */}
+                    {/* WARNING SIGNS */}
 
-                        <div className="analyst-warning-section">
+                    <DetailSection title="Reported warning signs">
 
-                            <span className="detail-section-label">
-                                Reported warning signs
-                            </span>
+                        <DetailTags
+                            values={report.warningSigns}
+                            labels={warningSigns}
+                            emptyMessage="No warning signs selected."
+                        />
 
-                            <div className="warning-tags">
-
-                                {(report.warningSigns ?? []).map(
-                                    sign => (
-
-                                        <span key={sign}>
-
-                                            {warningSigns[sign] ?? sign}
-
-                                        </span>
-
-                                    )
-                                )}
-
-                                {!report.warningSigns?.length && (
-                                    <span>No warning signs selected</span>
-                                )}
-
-                            </div>
-
-                        </div>
+                    </DetailSection>
 
 
-                        {/* REVIEW INFORMATION */}
+                    {/* REPORTER INFORMATION */}
 
-                        <div className="review-history">
+                    <DetailSection title="Reporter information">
 
-                            <span className="detail-section-label">
-                                Review information
-                            </span>
+                        <dl className="m-0! grid gap-5 sm:grid-cols-2">
 
-                            <p>
+                            <DetailField
+                                label="Reporter"
+                                value={report.reporterName}
+                            />
 
-                                Assessment:{" "}
+                            <DetailField
+                                label="Reporter reference"
+                                value={report.reporterId}
+                                mono
+                            />
 
-                                {assessmentLabels[report.assessmentOutcome]
-                                    ?? "Not available"}
+                        </dl>
 
-                            </p>
+                        <p className="m-0! text-xs leading-relaxed text-ink-muted">
+                            Access reporter information only
+                            for authorised review purposes.
+                        </p>
 
-                            {report.reviewedAt ? (
+                    </DetailSection>
 
-                                <>
+                </div>
 
-                                    <p>
-                                        Reviewed by:{" "}
+
+                {/* INVESTIGATION MANAGEMENT */}
+
+                <aside className="flex min-w-0 flex-col gap-5 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto">
+
+
+                    {/* CURRENT ASSESSMENT */}
+
+                    <section className="flex flex-col gap-5 rounded-section bg-[#101B2B] p-6">
+
+                        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#A8C7FF]">
+                            Current assessment
+                        </span>
+
+                        <h2 className="m-0! text-2xl font-semibold tracking-tight text-white!">
+                            {assessmentLabels[report.assessmentOutcome]
+                                ?? "Not available"}
+                        </h2>
+
+                        {report.reviewedAt ? (
+                            <div className="flex flex-col gap-4">
+
+                                <div className="flex flex-col gap-1">
+
+                                    <span className="text-xs text-slate-400">
+                                        Reviewed by
+                                    </span>
+
+                                    <p className="m-0! [overflow-wrap:anywhere] text-sm text-white!">
                                         {report.reviewedBy ?? "Not available"}
                                     </p>
 
-                                    <p>
-                                        Completed:{" "}
+                                </div>
+
+                                <div className="flex flex-col gap-1">
+
+                                    <span className="text-xs text-slate-400">
+                                        Completed on
+                                    </span>
+
+                                    <p className="m-0! text-sm text-white!">
                                         {formatDate(report.reviewedAt)}
                                     </p>
 
-                                </>
+                                </div>
 
-                            ) : (
+                            </div>
+                        ) : (
+                            <p className="m-0! text-sm leading-relaxed text-slate-300">
+                                No completed assessment has
+                                been recorded.
+                            </p>
+                        )}
 
-                                <p>
-                                    No completed assessment has been recorded.
-                                </p>
-
-                            )}
-
-                        </div>
-
-
-                        {/* INVESTIGATION ACTIONS */}
-
-                        <section className="analyst-investigation-actions">
-
-                            <h4>Investigation actions</h4>
+                    </section>
 
 
-                            {/* SUBMITTED */}
+                    <InvestigationActions
+                        key={report.id}
+                        report={report}
+                        busy={busy}
+                        updating={updating}
+                        requiresRefresh={requiresRefresh}
+                        onReview={onReview}
+                    />
 
-                            {canStartReview && (
-
-                                <>
-
-                                    <p>
-                                        Start reviewing this incident.
-                                        The reporter will no longer be able
-                                        to edit or delete it.
-                                    </p>
-
-                                    <button
-                                        type="button"
-                                        className="btn btn-primary"
-                                        disabled={busy}
-                                        onClick={startReview}
-                                    >
-
-                                        {updating
-                                            ? "Starting investigation..."
-                                            : "Start Investigation"}
-
-                                    </button>
-
-                                </>
-
-                            )}
-
-
-                            {/* UNDER REVIEW */}
-
-                            {canResolve && (
-
-                                <>
-
-                                    <p>
-                                        Select an assessment based on the
-                                        available report information.
-                                    </p>
-
-                                    <div className="status-control">
-
-                                        <label
-                                            htmlFor={`assessment-${report.id}`}
-                                        >
-                                            Final assessment outcome
-                                        </label>
-
-                                        <select
-                                            id={`assessment-${report.id}`}
-                                            value={selectedOutcome}
-                                            disabled={busy}
-                                            onChange={event =>
-                                                setSelectedOutcome(
-                                                    event.target.value
-                                                )
-                                            }
-                                        >
-
-                                            <option value="">
-                                                Select assessment
-                                            </option>
-
-                                            {Object.entries(finalOutcomes).map(
-                                                ([value, label]) => (
-
-                                                    <option
-                                                        key={value}
-                                                        value={value}
-                                                    >
-                                                        {label}
-                                                    </option>
-
-                                                )
-                                            )}
-
-                                        </select>
-
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        className="btn btn-primary"
-                                        disabled={
-                                            busy ||
-                                            !Object.hasOwn(
-                                                finalOutcomes,
-                                                selectedOutcome
-                                            )
-                                        }
-                                        onClick={resolveReview}
-                                    >
-
-                                        {updating
-                                            ? "Resolving investigation..."
-                                            : "Resolve Investigation"}
-
-                                    </button>
-
-                                </>
-
-                            )}
-
-
-                            {/* TERMINAL STATUS */}
-
-                            {!canStartReview && !canResolve && (
-
-                                <p className="analyst-closed-label">
-
-                                    No further investigation actions
-                                    are available for this report.
-
-                                </p>
-
-                            )}
-
-
-                            <small className="assessment-disclaimer">
-
-                                Assessments made through Ngao are
-                                preliminary and do not constitute
-                                official findings of fraud or
-                                criminal activity.
-
-                            </small>
-
-                        </section>
-
-                    </>
-
-                )}
+                </aside>
 
             </div>
 
-        </article>
-
+        </main>
     );
+}
 
+
+/* =========================================
+   INVESTIGATION QUEUE TABLE
+========================================= */
+
+function InvestigationTable({
+    reports,
+    onOpen,
+    disabled
+}) {
+
+    const headingClass = `
+        whitespace-nowrap px-5 py-4
+        text-left text-xs font-semibold
+        text-ink-muted
+    `;
+
+    return (
+        <div
+            role="region"
+            aria-label="Investigation queue table"
+            tabIndex={0}
+            className="w-full overflow-x-auto"
+        >
+            <table className="w-full min-w-[900px] border-collapse text-sm">
+
+                <caption className="sr-only">
+                    Reported incidents and investigation outcomes
+                </caption>
+
+                <thead className="bg-canvas">
+
+                    <tr>
+                        <th scope="col" className={headingClass}>
+                            Incident
+                        </th>
+
+                        <th scope="col" className={headingClass}>
+                            Reporter
+                        </th>
+
+                        <th scope="col" className={headingClass}>
+                            Submitted
+                        </th>
+
+                        <th scope="col" className={headingClass}>
+                            Status
+                        </th>
+
+                        <th scope="col" className={headingClass}>
+                            Assessment
+                        </th>
+
+                        <th scope="col" className={headingClass}>
+                            Action
+                        </th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {reports.map(report => (
+                        <tr
+                            key={report.id}
+                            className="border-0 border-b border-solid border-line transition-colors hover:bg-canvas"
+                        >
+
+                            <td className="max-w-[280px] px-5 py-5 align-middle">
+
+                                <div className="flex flex-col gap-2">
+
+                                    <button
+                                        type="button"
+                                        disabled={disabled}
+                                        onClick={() => onOpen(report.id)}
+                                        className="border-0 bg-transparent p-0! text-left text-sm font-semibold text-ink-strong [overflow-wrap:anywhere] hover:text-brand disabled:opacity-50"
+                                    >
+                                        {report.title}
+                                    </button>
+
+                                    <span className="text-xs text-ink-muted">
+                                        {scamCategories[report.category]
+                                            ?? report.category}
+                                        {" · "}
+                                        {platforms[report.platform]
+                                            ?? report.platform}
+                                    </span>
+
+                                </div>
+
+                            </td>
+
+
+                            <td className="max-w-[170px] px-5 py-5 text-sm text-ink [overflow-wrap:anywhere]">
+
+                                {report.reporterName
+                                    ?? "Unknown reporter"}
+
+                            </td>
+
+
+                            <td className="whitespace-nowrap px-5 py-5 text-xs text-ink-muted">
+
+                                {formatDate(report.createdAt)}
+
+                            </td>
+
+
+                            <td className="px-5 py-5">
+
+                                <StatusBadge status={report.status} />
+
+                            </td>
+
+
+                            <td className="whitespace-nowrap px-5 py-5">
+
+                                <AssessmentLabel
+                                    outcome={report.assessmentOutcome}
+                                />
+
+                            </td>
+
+
+                            <td className="px-5 py-5">
+
+                                <button
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => onOpen(report.id)}
+                                    aria-label={`Open investigation for ${report.title}`}
+                                    className={textAction}
+                                >
+                                    Open
+
+                                    <ArrowRight
+                                        size={16}
+                                        aria-hidden="true"
+                                    />
+                                </button>
+
+                            </td>
+
+                        </tr>
+                    ))}
+
+                </tbody>
+
+            </table>
+        </div>
+    );
+}
+
+
+/* =========================================
+   EMPTY QUEUE STATE
+========================================= */
+
+function EmptyState({ hasReports, onClear }) {
+
+    return (
+        <div className="flex flex-col items-center gap-5 px-6 py-16 text-center">
+
+            <ClipboardList
+                size={43}
+                strokeWidth={1.3}
+                className="text-ink-muted"
+                aria-hidden="true"
+            />
+
+            <h3 className="m-0! text-xl font-semibold">
+
+                {hasReports
+                    ? "No matching incidents"
+                    : "No incidents reported yet"}
+
+            </h3>
+
+            <p className="m-0! max-w-sm text-sm leading-relaxed text-ink-muted">
+
+                {hasReports
+                    ? "Try another search term or clear the selected filters."
+                    : "Newly submitted reports will appear here for review."}
+
+            </p>
+
+            {hasReports && (
+                <button
+                    type="button"
+                    onClick={onClear}
+                    className={secondaryAction}
+                >
+                    Clear filters
+                </button>
+            )}
+
+        </div>
+    );
 }
 
 
@@ -629,11 +1359,9 @@ function ReportReviewCard({
 
 function AnalystDashboard() {
 
-    const navigate = useNavigate();
-
-    const { user, logout } = useAuth();
-
     const [reports, setReports] = useState(null);
+
+    const [search, setSearch] = useState("");
 
     const [statusFilter, setStatusFilter] =
         useState("ALL");
@@ -644,14 +1372,20 @@ function AnalystDashboard() {
     const [assessmentFilter, setAssessmentFilter] =
         useState("ALL");
 
+    const [selectedReportId, setSelectedReportId] =
+        useState(null);
+
     const [loadingReports, setLoadingReports] =
         useState(true);
 
     const [refreshing, setRefreshing] =
         useState(false);
 
-    const [loggingOut, setLoggingOut] =
-        useState(false);
+    const [updatingReportId, setUpdatingReportId] =
+        useState(null);
+
+    const [conflictReportId, setConflictReportId] =
+        useState(null);
 
     const [pageError, setPageError] =
         useState("");
@@ -659,11 +1393,7 @@ function AnalystDashboard() {
     const [actionMessage, setActionMessage] =
         useState("");
 
-    const [expandedReportId, setExpandedReportId] =
-        useState(null);
-
-    const [updatingReportId, setUpdatingReportId] =
-        useState(null);
+    const requestLock = useRef(false);
 
 
     /* =====================================
@@ -688,8 +1418,10 @@ function AnalystDashboard() {
 
                 if (active) {
                     setPageError(
-                        error.message ||
-                        "Unable to load reports."
+                        getErrorMessage(
+                            error,
+                            "Unable to load reported incidents."
+                        )
                     );
                 }
 
@@ -700,7 +1432,6 @@ function AnalystDashboard() {
                 }
 
             }
-
         }
 
         loadReports();
@@ -713,10 +1444,16 @@ function AnalystDashboard() {
 
 
     /* =====================================
-       REFRESH REPORTS
+       MANUAL REFRESH
     ===================================== */
 
     async function refreshReports() {
+
+        if (requestLock.current || loadingReports) {
+            return;
+        }
+
+        requestLock.current = true;
 
         setRefreshing(true);
         setPageError("");
@@ -728,96 +1465,135 @@ function AnalystDashboard() {
 
             setReports(data);
 
+            setConflictReportId(null);
+
+            if (
+                selectedReportId &&
+                !data.some(
+                    report => report.id === selectedReportId
+                )
+            ) {
+                setSelectedReportId(null);
+
+                setPageError(
+                    "The selected report is no longer available."
+                );
+            }
+
         } catch (error) {
 
             setPageError(
-                error.message ||
-                "Unable to refresh reports."
+                getErrorMessage(
+                    error,
+                    "Unable to refresh the investigation queue."
+                )
             );
 
         } finally {
 
+            requestLock.current = false;
+
             setRefreshing(false);
 
         }
-
     }
 
 
     /* =====================================
-       STATISTICS
-    ===================================== */
-
-    const statistics = useMemo(() => {
-
-        const items = reports ?? [];
-
-        return {
-            total: items.length,
-
-            submitted: items.filter(
-                report => report.status === "SUBMITTED"
-            ).length,
-
-            underReview: items.filter(
-                report => report.status === "UNDER_REVIEW"
-            ).length,
-
-            resolved: items.filter(
-                report => report.status === "RESOLVED"
-            ).length
-        };
-
-    }, [reports]);
-
-
-    /* =====================================
-       FILTER REPORTS
+       SEARCH AND FILTER
     ===================================== */
 
     const visibleReports = useMemo(() => {
 
-        return (reports ?? []).filter(report => {
+        const query = search.trim().toLowerCase();
 
-            const matchesStatus =
-                statusFilter === "ALL" ||
-                report.status === statusFilter;
+        return (reports ?? [])
+            .filter(report => {
 
-            const matchesCategory =
-                categoryFilter === "ALL" ||
-                report.category === categoryFilter;
+                const matchesStatus =
+                    statusFilter === "ALL" ||
+                    report.status === statusFilter;
 
-            const matchesAssessment =
-                assessmentFilter === "ALL" ||
-                report.assessmentOutcome === assessmentFilter;
+                const matchesCategory =
+                    categoryFilter === "ALL" ||
+                    report.category === categoryFilter;
 
-            return (
-                matchesStatus &&
-                matchesCategory &&
-                matchesAssessment
+                const matchesAssessment =
+                    assessmentFilter === "ALL" ||
+                    report.assessmentOutcome === assessmentFilter;
+
+                const searchableContent = [
+                    report.id,
+                    report.title,
+                    report.reporterName,
+                    report.reporterId,
+                    report.category,
+                    scamCategories[report.category],
+                    report.platform,
+                    platforms[report.platform],
+                    reportStatuses[report.status],
+                    assessmentLabels[report.assessmentOutcome]
+                ]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase();
+
+                return (
+                    matchesStatus &&
+                    matchesCategory &&
+                    matchesAssessment &&
+                    (!query || searchableContent.includes(query))
+                );
+
+            })
+            .sort((first, second) =>
+                (Date.parse(second.createdAt) || 0) -
+                (Date.parse(first.createdAt) || 0)
             );
-
-        });
 
     }, [
         reports,
+        search,
         statusFilter,
         categoryFilter,
         assessmentFilter
     ]);
 
 
-    /* =====================================
-       EXPAND REPORT
-    ===================================== */
+    const selectedReport =
+        reports?.find(
+            report => report.id === selectedReportId
+        ) ?? null;
 
-    function toggleReportDetails(reportId) {
 
-        setExpandedReportId(currentId =>
-            currentId === reportId
-                ? null
-                : reportId
-        );
+    function clearFilters() {
+
+        setSearch("");
+        setStatusFilter("ALL");
+        setCategoryFilter("ALL");
+        setAssessmentFilter("ALL");
+
+    }
+
+
+    function openInvestigation(reportId) {
+
+        if (requestLock.current) return;
+
+        setPageError("");
+        setActionMessage("");
+        setSelectedReportId(reportId);
+
+    }
+
+
+    function closeInvestigation() {
+
+        if (requestLock.current) return;
+
+        setSelectedReportId(null);
+        setPageError("");
+        setActionMessage("");
 
     }
 
@@ -832,6 +1608,45 @@ function AnalystDashboard() {
         assessmentOutcome
     ) {
 
+        if (
+            requestLock.current ||
+            conflictReportId === reportId
+        ) {
+            return false;
+        }
+
+        const currentReport = reports?.find(
+            report => report.id === reportId
+        );
+
+        if (!currentReport) {
+            return false;
+        }
+
+        const startingReview =
+            currentReport.status === "SUBMITTED" &&
+            status === "UNDER_REVIEW" &&
+            assessmentOutcome === "NOT_ASSESSED";
+
+        const resolvingReview =
+            currentReport.status === "UNDER_REVIEW" &&
+            status === "RESOLVED" &&
+            Object.hasOwn(
+                finalOutcomes,
+                assessmentOutcome
+            );
+
+        if (!startingReview && !resolvingReview) {
+
+            setPageError(
+                "The requested investigation transition is not permitted."
+            );
+
+            return false;
+        }
+
+        requestLock.current = true;
+
         setPageError("");
         setActionMessage("");
         setUpdatingReportId(reportId);
@@ -842,7 +1657,6 @@ function AnalystDashboard() {
                 `/reports/${encodeURIComponent(reportId)}/review`,
                 {
                     method: "PATCH",
-
                     body: {
                         status,
                         assessmentOutcome
@@ -859,7 +1673,7 @@ function AnalystDashboard() {
             );
 
             setActionMessage(
-                status === "UNDER_REVIEW"
+                startingReview
                     ? "Investigation started successfully."
                     : "Investigation resolved successfully."
             );
@@ -868,30 +1682,24 @@ function AnalystDashboard() {
 
         } catch (error) {
 
-            if (error.status === 409) {
+            if (
+                error.status === 409 ||
+                error.status === 404
+            ) {
+
+                setConflictReportId(reportId);
 
                 setPageError(
-                    "The report status has changed or the requested " +
-                    "transition is not permitted. Refresh the reports."
-                );
-
-            } else if (error.status === 401) {
-
-                setPageError(
-                    "Your session has expired. Please sign in again."
-                );
-
-            } else if (error.status === 403) {
-
-                setPageError(
-                    "Access denied. Verify your analyst session."
+                    "This report may have changed or become unavailable. Refresh the reports before continuing."
                 );
 
             } else {
 
                 setPageError(
-                    error.message ||
-                    "Unable to update the investigation."
+                    getErrorMessage(
+                        error,
+                        "Unable to update the investigation."
+                    )
                 );
 
             }
@@ -900,442 +1708,369 @@ function AnalystDashboard() {
 
         } finally {
 
+            requestLock.current = false;
+
             setUpdatingReportId(null);
 
         }
-
     }
 
 
     /* =====================================
-       RESET FILTERS
+       INTERACTION STATE
     ===================================== */
-
-    function resetFilters() {
-
-        setStatusFilter("ALL");
-        setCategoryFilter("ALL");
-        setAssessmentFilter("ALL");
-
-    }
-
-
-    /* =====================================
-       LOGOUT
-    ===================================== */
-
-    async function handleLogout() {
-
-        setLoggingOut(true);
-        setPageError("");
-
-        try {
-
-            await logout();
-
-            navigate("/analyst/login", {
-                replace: true
-            });
-
-        } catch (error) {
-
-            setPageError(
-                error.message ||
-                "Unable to log out."
-            );
-
-        } finally {
-
-            setLoggingOut(false);
-
-        }
-
-    }
-
 
     const busy =
         loadingReports ||
         refreshing ||
-        loggingOut ||
         updatingReportId !== null;
 
+    const hasFilters =
+        Boolean(search) ||
+        statusFilter !== "ALL" ||
+        categoryFilter !== "ALL" ||
+        assessmentFilter !== "ALL";
+
+
+    /* =====================================
+       DEDICATED INVESTIGATION VIEW
+    ===================================== */
+
+    if (selectedReport) {
+
+        return (
+            <InvestigationDetail
+                key={selectedReport.id}
+                report={selectedReport}
+                busy={busy}
+                refreshing={refreshing}
+                updating={
+                    updatingReportId === selectedReport.id
+                }
+                requiresRefresh={
+                    conflictReportId === selectedReport.id
+                }
+                pageError={pageError}
+                actionMessage={actionMessage}
+                onBack={closeInvestigation}
+                onRefresh={refreshReports}
+                onReview={handleReview}
+                onDismissError={() => setPageError("")}
+                onDismissMessage={() => setActionMessage("")}
+            />
+        );
+
+    }
+
+
+    /* =====================================
+       INVESTIGATION QUEUE
+    ===================================== */
 
     return (
-
-        <main className="analyst-dashboard">
-
-            <div className="container">
+        <main className="mx-auto flex max-w-app flex-col gap-8 px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
 
 
-                {/* DASHBOARD HEADER */}
+            {/* DASHBOARD HEADER */}
 
-                <section className="analyst-dashboard-header animate-fade-up">
+            <header className="flex flex-col gap-3">
 
-                    <div>
+                <p className="m-0! text-xs font-semibold uppercase tracking-[0.16em] text-brand">
+                    Analyst workspace
+                </p>
 
-                        <p className="eyebrow">
-                            SAFETY ANALYST
-                        </p>
+                <h1 className="m-0! text-[clamp(2rem,4vw,3rem)] font-semibold leading-tight! tracking-tight">
+                    Investigations.
+                </h1>
 
-                        <h1>Investigation Dashboard</h1>
+                <p className="m-0! max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
+                    Review reported digital incidents,
+                    examine their reported impacts and
+                    record preliminary assessment outcomes.
+                </p>
 
-                        <p>
+            </header>
 
-                            Welcome, {user?.name}.
-                            Review reported digital incidents,
-                            examine their impacts and record
-                            assessment outcomes.
 
+            {/* STATISTICS */}
+
+            <InvestigationStatistics reports={reports} />
+
+
+            {/* SERVER FEEDBACK */}
+
+            <FeedbackMessage
+                message={pageError}
+                onDismiss={() => setPageError("")}
+            />
+
+            <FeedbackMessage
+                message={actionMessage}
+                type="success"
+                onDismiss={() => setActionMessage("")}
+            />
+
+
+            {/* INVESTIGATION QUEUE */}
+
+            <section
+                aria-labelledby="investigation-queue-heading"
+                aria-busy={busy}
+                className="flex min-w-0 flex-col gap-6 rounded-section bg-panel p-5 sm:p-7"
+            >
+
+                <div className="flex flex-wrap items-start justify-between gap-4">
+
+                    <div className="flex flex-col gap-2">
+
+                        <h2
+                            id="investigation-queue-heading"
+                            className="m-0! text-xl font-semibold tracking-tight sm:text-2xl"
+                        >
+                            Investigation queue
+                        </h2>
+
+                        <p className="m-0! text-sm leading-relaxed text-ink-muted">
+                            Access and manage reported incidents.
                         </p>
 
                     </div>
 
                     <button
                         type="button"
-                        className="btn btn-outline"
-                        onClick={handleLogout}
                         disabled={busy}
+                        onClick={refreshReports}
+                        className={secondaryAction}
                     >
+                        <RefreshCw
+                            size={16}
+                            className={
+                                refreshing
+                                    ? "animate-spin motion-reduce:animate-none"
+                                    : ""
+                            }
+                            aria-hidden="true"
+                        />
 
-                        {loggingOut ? "Signing out..." : "Logout"}
+                        {refreshing ? "Refreshing..." : "Refresh"}
 
                     </button>
 
-                </section>
+                </div>
 
 
-                {/* DASHBOARD STATISTICS */}
+                {/* SEARCH */}
 
-                <section
-                    className="analyst-stats"
-                    aria-label="Investigation statistics"
-                >
+                <div className="relative min-w-0">
 
-                    {[
-                        ["Total Reports", statistics.total],
-                        ["Submitted", statistics.submitted],
-                        ["Under Review", statistics.underReview],
-                        ["Resolved", statistics.resolved]
-                    ].map(([label, value]) => (
+                    <Search
+                        size={18}
+                        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted"
+                        aria-hidden="true"
+                    />
 
-                        <article
-                            className="analyst-stat-card"
-                            key={label}
-                        >
+                    <input
+                        type="search"
+                        value={search}
+                        onChange={event =>
+                            setSearch(event.target.value)
+                        }
+                        aria-label="Search reported incidents"
+                        placeholder="Search incidents, reporters or references..."
+                        className="
+                            min-h-12! w-full!
+                            rounded-control! border-0!
+                            bg-canvas! pl-12! pr-4!
+                            text-sm
+                        "
+                    />
 
-                            <span>{label}</span>
-
-                            <strong>
-                                {reports ? value : "—"}
-                            </strong>
-
-                        </article>
-
-                    ))}
-
-                </section>
+                </div>
 
 
-                {/* REPORT MANAGEMENT */}
+                {/* FILTERS */}
 
-                <section className="analyst-report-section">
+                <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
 
-                    <div className="analyst-section-heading">
+                    <FilterSelect
+                        label="Filter by investigation status"
+                        allLabel="All statuses"
+                        value={statusFilter}
+                        options={reportStatuses}
+                        onChange={setStatusFilter}
+                    />
 
-                        <div>
+                    <FilterSelect
+                        label="Filter by scam category"
+                        allLabel="All categories"
+                        value={categoryFilter}
+                        options={scamCategories}
+                        onChange={setCategoryFilter}
+                    />
 
-                            <p className="eyebrow">
-                                INCIDENT MANAGEMENT
-                            </p>
+                    <FilterSelect
+                        label="Filter by assessment outcome"
+                        allLabel="All assessments"
+                        value={assessmentFilter}
+                        options={assessmentLabels}
+                        onChange={setAssessmentFilter}
+                    />
 
-                            <h2>Reported incidents</h2>
+                </div>
 
-                        </div>
+                {hasFilters && (
+                    <div className="flex justify-end">
 
                         <button
                             type="button"
-                            className="btn btn-outline"
-                            onClick={refreshReports}
+                            onClick={clearFilters}
+                            className={textAction}
+                        >
+                            <X size={16} aria-hidden="true" />
+                            Clear filters
+                        </button>
+
+                    </div>
+                )}
+
+
+                {/* LOADING STATE */}
+
+                {loadingReports && (
+                    <div
+                        role="status"
+                        className="flex items-center justify-center gap-3 py-16 text-sm text-ink-muted"
+                    >
+                        <LoaderCircle
+                            size={24}
+                            className="animate-spin motion-reduce:animate-none"
+                            aria-hidden="true"
+                        />
+
+                        Loading reported incidents...
+
+                    </div>
+                )}
+
+
+                {/* FAILED LOAD */}
+
+                {!loadingReports && reports === null && (
+                    <div className="flex flex-col items-center gap-4 py-12 text-center">
+
+                        <CircleAlert
+                            size={34}
+                            strokeWidth={1.5}
+                            className="text-ink-muted"
+                            aria-hidden="true"
+                        />
+
+                        <h3 className="m-0! text-lg font-semibold">
+                            Incidents are unavailable.
+                        </h3>
+
+                        <p className="m-0! text-sm text-ink-muted">
+                            Unable to retrieve the investigation queue.
+                        </p>
+
+                        <button
+                            type="button"
                             disabled={busy}
+                            onClick={refreshReports}
+                            className={secondaryAction}
                         >
-
-                            {refreshing
-                                ? "Refreshing..."
-                                : "Refresh Reports"}
-
+                            <RefreshCw size={16} aria-hidden="true" />
+                            Try again
                         </button>
 
                     </div>
+                )}
 
 
-                    {/* FILTERS */}
+                {/* EMPTY RESULTS */}
 
-                    <div className="analyst-filters">
+                {!loadingReports &&
+                    reports !== null &&
+                    visibleReports.length === 0 && (
 
-                        <div>
+                    <EmptyState
+                        hasReports={reports.length > 0}
+                        onClear={clearFilters}
+                    />
 
-                            <label htmlFor="analyst-status-filter">
-                                Investigation Status
-                            </label>
-
-                            <select
-                                id="analyst-status-filter"
-                                value={statusFilter}
-                                onChange={event =>
-                                    setStatusFilter(event.target.value)
-                                }
-                            >
-
-                                <option value="ALL">
-                                    All Statuses
-                                </option>
-
-                                {Object.entries(reportStatuses).map(
-                                    ([value, label]) => (
-
-                                        <option
-                                            key={value}
-                                            value={value}
-                                        >
-                                            {label}
-                                        </option>
-
-                                    )
-                                )}
-
-                            </select>
-
-                        </div>
+                )}
 
 
-                        <div>
+                {/* INVESTIGATION TABLE */}
 
-                            <label htmlFor="analyst-category-filter">
-                                Scam Category
-                            </label>
+                {!loadingReports &&
+                    visibleReports.length > 0 && (
 
-                            <select
-                                id="analyst-category-filter"
-                                value={categoryFilter}
-                                onChange={event =>
-                                    setCategoryFilter(event.target.value)
-                                }
-                            >
+                    <InvestigationTable
+                        reports={visibleReports}
+                        onOpen={openInvestigation}
+                        disabled={busy}
+                    />
 
-                                <option value="ALL">
-                                    All Categories
-                                </option>
-
-                                {Object.entries(scamCategories).map(
-                                    ([value, label]) => (
-
-                                        <option
-                                            key={value}
-                                            value={value}
-                                        >
-                                            {label}
-                                        </option>
-
-                                    )
-                                )}
-
-                            </select>
-
-                        </div>
+                )}
 
 
-                        <div>
+                {/* RESULT COUNT */}
 
-                            <label htmlFor="analyst-assessment-filter">
-                                Assessment Outcome
-                            </label>
+                {!loadingReports && reports !== null && (
 
-                            <select
-                                id="analyst-assessment-filter"
-                                value={assessmentFilter}
-                                onChange={event =>
-                                    setAssessmentFilter(event.target.value)
-                                }
-                            >
-
-                                <option value="ALL">
-                                    All Assessments
-                                </option>
-
-                                {Object.entries(assessmentLabels).map(
-                                    ([value, label]) => (
-
-                                        <option
-                                            key={value}
-                                            value={value}
-                                        >
-                                            {label}
-                                        </option>
-
-                                    )
-                                )}
-
-                            </select>
-
-                        </div>
-
-
-                        <button
-                            type="button"
-                            className="btn btn-outline"
-                            onClick={resetFilters}
-                        >
-                            Reset Filters
-                        </button>
-
-                    </div>
-
-
-                    {/* ERROR FEEDBACK */}
-
-                    {pageError && (
-
-                        <div
-                            className="dashboard-error"
-                            role="alert"
-                        >
-                            {pageError}
-                        </div>
-
-                    )}
-
-
-                    {/* SUCCESS FEEDBACK */}
-
-                    {actionMessage && (
-
-                        <div
-                            className="dashboard-success"
-                            role="status"
-                        >
-                            {actionMessage}
-                        </div>
-
-                    )}
-
-
-                    {/* LOADING STATE */}
-
-                    {loadingReports && (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
 
                         <p
-                            className="dashboard-loading"
-                            role="status"
+                            aria-live="polite"
+                            className="m-0! text-xs tabular-nums text-ink-muted"
                         >
-                            Loading reported incidents...
-                        </p>
-
-                    )}
-
-
-                    {/* RESULT COUNT */}
-
-                    {!loadingReports && reports !== null && (
-
-                        <p
-                            className="analyst-result-count"
-                            role="status"
-                        >
-
                             Showing {visibleReports.length} of{" "}
-                            {reports.length} reports
-
+                            {reports.length} incidents
                         </p>
 
-                    )}
-
-
-                    {/* EMPTY STATE */}
-
-                    {!loadingReports &&
-                        reports !== null &&
-                        visibleReports.length === 0 && (
-
-                        <div className="analyst-empty-state">
-
-                            <h3>No reports found</h3>
-
-                            <p>
-
-                                {reports.length === 0
-                                    ? "No incidents have been submitted yet."
-                                    : "No reports match the selected filters."}
-
-                            </p>
-
-                        </div>
-
-                    )}
-
-
-                    {/* REPORT LIST */}
-
-                    {!loadingReports &&
-                        visibleReports.length > 0 && (
-
-                        <div className="report-list">
-
-                            {visibleReports.map(report => (
-
-                                <ReportReviewCard
-                                    key={report.id}
-                                    report={report}
-                                    expanded={
-                                        expandedReportId === report.id
-                                    }
-                                    busy={busy}
-                                    updating={
-                                        updatingReportId === report.id
-                                    }
-                                    onToggle={() =>
-                                        toggleReportDetails(report.id)
-                                    }
-                                    onReview={handleReview}
-                                />
-
-                            ))}
-
-                        </div>
-
-                    )}
-
-                </section>
-
-
-                {/* ACCOUNT INFORMATION */}
-
-                <section className="analyst-account-strip">
-
-                    <div>
-
-                        <span>Signed in as</span>
-
-                        <strong>{user?.email}</strong>
+                        <span className="text-xs text-ink-muted">
+                            Newest first
+                        </span>
 
                     </div>
 
-                    <div>
+                )}
 
-                        <span>Access Role</span>
+            </section>
 
-                        <strong>Safety Analyst</strong>
 
-                    </div>
+            {/* ANALYST GUIDANCE */}
 
-                </section>
+            <section className="flex items-start gap-4 rounded-section bg-[#101B2B] p-6 sm:p-8">
 
-            </div>
+                <FileText
+                    size={24}
+                    strokeWidth={1.5}
+                    className="mt-1 shrink-0 text-[#A8C7FF]"
+                    aria-hidden="true"
+                />
+
+                <div className="flex flex-col gap-3">
+
+                    <h2 className="m-0! text-lg font-semibold text-white!">
+                        Responsible incident assessment.
+                    </h2>
+
+                    <p className="m-0! max-w-3xl text-sm leading-relaxed text-slate-300">
+                        Base assessments on the information available.
+                        Protect reporter confidentiality, avoid
+                        interacting with suspicious links and
+                        distinguish reported claims from verified
+                        findings. Ngao is an academic prototype.
+                    </p>
+
+                </div>
+
+            </section>
 
         </main>
-
     );
-
 }
-
 
 export default AnalystDashboard;
