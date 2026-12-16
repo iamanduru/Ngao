@@ -1,144 +1,456 @@
 # Security Policy — Ngao
 
-## Scope and security objectives
+## 1. Scope
 
-Ngao is an educational digital scam reporting and investigation platform. This policy describes the current Spring Boot backend milestone, not the security posture of the earlier Node.js prototype or a production service.
+Ngao is an academic full-stack digital scam reporting and investigation platform developed using React, Spring Boot and PostgreSQL.
 
-The system aims to protect account credentials, separate reporter and analyst privileges, prevent cross-user access, validate untrusted inputs, preserve report-state rules and avoid accidental exposure of sensitive incident information. Only fictional data should be used for development, testing and demonstrations.
+The application demonstrates secure software engineering principles within a controlled educational environment.
 
-## Security architecture and trust boundaries
+This document describes the security controls implemented in the current application, the available testing evidence and known limitations.
 
-The frontend is responsible for navigation, usability and client-side validation. The Spring Security filter chain, REST controllers, service layer and persistence constraints form the backend security boundary. Hiding privileged buttons or protecting React routes does not establish authorization.
+Ngao is not intended to process real victim information or operate as an official cybercrime reporting service.
+
+## 2. Security Objectives
+
+Ngao aims to:
+
+- Protect account credentials.
+- Separate Reporter and Safety Analyst privileges.
+- Prevent unauthorized report access.
+- Enforce ownership and investigation-state restrictions.
+- Validate untrusted input.
+- Protect authenticated sessions.
+- Reduce accidental disclosure of sensitive information.
+- Maintain consistent application error handling.
+
+## 3. Security Architecture
 
 ```mermaid
 flowchart TD
-    A[Untrusted browser request] --> B[Spring Security: session, CSRF, roles]
-    B --> C[Controller: request validation]
-    C --> D[Service: identity, ownership, state rules]
-    D --> E[(PostgreSQL)]
+    A[Untrusted Browser Request] --> B[Spring Security Filter Chain]
+    B --> C[Authentication and Session Verification]
+    C --> D[CSRF and Role-Based Authorization]
+    D --> E[REST Controller and Request Validation]
+    E --> F[Service-Layer Business Rules]
+    F --> G[Ownership and Investigation State Checks]
+    G --> H[(PostgreSQL)]
 ```
 
-The existing React prototype still needs migration to the new API. Its validation, role-aware navigation and safe rendering controls must be verified again before integrated security claims are made.
+The frontend provides input validation, protected navigation and role-aware interfaces.
 
-## Authentication and account management
+The backend is the authoritative security boundary.
 
-- Public registration creates Reporter accounts. Privileged Safety Analyst accounts are provisioned through explicit server configuration; the initializer is disabled by default.
-- BCrypt with work factor 12 hashes passwords before storage. Registration requires 15–72 characters and a maximum of 72 UTF-8 bytes. API account responses do not expose passwords or password hashes.
-- Login uses form-encoded email and password fields and returns a generic invalid-credentials message on authentication failure. This reduces information disclosed by login errors; it is not a complete account-enumeration defence.
-- Analyst provisioning does not overwrite existing accounts. Remove temporary provisioning credentials after initial setup. There is no public password recovery or analyst management interface yet.
+Hiding a button or restricting a React route does not replace server-side authorization.
 
-## Session management and CSRF
+## 4. Authentication and Account Security
 
-Ngao uses Spring Security and server-managed HTTP sessions. The session cookie is named `NGAO_SESSION` and configured with HttpOnly, SameSite=Lax, path `/` and a 30-minute inactivity timeout. The Secure attribute is configurable and disabled for local HTTP. Enable it with HTTPS in deployment. Authentication changes the session identifier to reduce session fixation risk, and logout invalidates the current session.
+### Password Protection
 
-State-changing requests require CSRF protection, including login, registration, logout and report writes. Clients obtain a token through `GET /api/auth/csrf` and send it in the `X-CSRF-TOKEN` header. Obtain a fresh token after login or logout because Spring Security clears the previous token. The CSRF token is not a login credential and cannot replace the session cookie.
+Ngao uses BCrypt with a work factor of 12 to hash passwords before storage.
 
-Swagger uses manual CSRF authorization and the same-origin browser session. Clearing Swagger's Authorize dialog does not itself invalidate the server session. Do not disable CSRF to simplify testing.
+Registration enforces:
 
-The current development session store is not intended for resilient multi-instance production deployment. Session revocation and account management beyond the current logout mechanism remain future work.
+- A minimum password length of 15 characters.
+- A maximum password length of 72 characters.
+- A maximum encoded length of 72 UTF-8 bytes.
+- Valid account information.
 
-## Authorization and object-level access
+Passwords and password hashes are not included in public account responses.
+
+### Account Registration
+
+Public registration creates Reporter accounts only.
+
+Safety Analyst accounts are created through restricted server-side provisioning.
+
+The analyst initializer is disabled by default and must be explicitly enabled when provisioning an account.
+
+Temporary provisioning credentials should be removed after successful account creation.
+
+The initializer is not a password reset mechanism and does not overwrite existing accounts.
+
+### Authentication Errors
+
+Invalid login attempts receive a generic invalid-email-or-password response.
+
+This reduces information exposed through login failures, but does not constitute a complete account-enumeration defence.
+
+Inactive accounts are prevented from authenticating through the Spring Security user-details implementation.
+
+## 5. Session Management
+
+Ngao uses server-managed HTTP sessions through Spring Security.
+
+| Configuration | Implementation |
+|---|---|
+| Session cookie | `NGAO_SESSION` |
+| HttpOnly | Enabled |
+| SameSite | Lax |
+| Cookie path | `/` |
+| Inactivity timeout | 30 minutes |
+| Session tracking | Cookies |
+| Session fixation protection | Session identifier rotation |
+| Logout | Session invalidation and cookie removal |
+| Secure attribute | Configurable for local development and HTTPS deployment |
+
+Local development uses HTTP and therefore permits a non-Secure session cookie.
+
+Any future HTTPS deployment must enable secure cookie settings.
+
+The current session architecture is suitable for local demonstration but has not been designed for resilient multi-instance production hosting.
+
+## 6. CSRF Protection
+
+Cross-Site Request Forgery protection is enabled through Spring Security.
+
+The frontend retrieves CSRF information from:
+
+```http
+GET /api/auth/csrf
+```
+
+State-changing requests include the token using the header returned by the backend, normally:
+
+```http
+X-CSRF-TOKEN
+```
+
+Protected operations include:
+
+- Registration.
+- Login.
+- Logout.
+- Report submission.
+- Report updates.
+- Report deletion.
+- Investigation status changes.
+
+The API service retrieves CSRF information before state-changing requests.
+
+CSRF tokens do not authenticate users and cannot replace session cookies.
+
+CSRF protection must not be disabled merely to simplify testing.
+
+## 7. Authorization
+
+Ngao implements role-based and object-level authorization.
+
+### Role-Based Access
 
 | Operation | Reporter | Safety Analyst |
 |---|---|---|
 | Create report | Allowed | Denied |
 | Retrieve own reports | Allowed | Reporter endpoint denied |
-| Retrieve individual report | Own only | Allowed |
+| Retrieve individual report | Own reports only | Allowed |
 | Retrieve all reports | Denied | Allowed |
-| Edit/delete submitted report | Own only | Denied |
-| Edit/delete report once review begins | Denied | Denied |
-| Review and resolve report | Denied | Allowed |
+| Edit submitted report | Own reports only | Denied |
+| Delete submitted report | Own reports only | Denied |
+| Start investigation | Denied | Allowed |
+| Resolve investigation | Denied | Allowed |
 
-Role restrictions are enforced at the HTTP filter and service layers. Report ownership comes from the authenticated account retrieved by the backend, not from a reporter ID in a request body. Cross-user report access is rejected as not found (`404`), limiting unnecessary disclosure of record existence. Review transitions are constrained, and reports cannot be modified or removed by their reporter after review starts. A state conflict returns `409`.
+Unmatched API requests are denied by default.
 
-The public registration DTO does not accept an analyst role, and account creation assigns `REPORTER` server-side. Explicit malicious-role injection and identity-field injection regression tests should be added in a future hardening pass.
+### Object-Level Authorization
 
-## Input validation and handling suspicious content
+Report ownership is derived from the authenticated account.
 
-Jakarta Bean Validation enforces field constraints independently of frontend checks. Report validation includes required fields, title and description lengths, incident date constraints, allowed classifications, coherent impact selection and financial details. A valid suspicious URL must use HTTP or HTTPS, have a host and contain no embedded user information. Unsafe protocols such as `javascript:` are rejected. URL validation does not establish that the destination is safe, and the backend does not fetch or scan submitted URLs.
+The backend does not depend on a client-supplied reporter identifier to establish ownership.
 
-Users must not submit real passwords, PINs, OTPs, security codes, payment credentials or personal financial data. The earlier Express prototype had credential-pattern detection; equivalent backend detection has not yet been implemented in Spring Boot. The current system must not be represented as a data-loss-prevention solution.
+Unauthorized access to another reporter's record is rejected as not found.
 
-The frontend redesign should keep suspicious URLs as inert text rather than automatically linking them. Treat all incident text as untrusted, avoid unsafe HTML rendering and retest the behaviour on the integrated interface. Evidence uploads are not supported in the current API.
+This limits unnecessary disclosure of record existence.
 
-## Network, response and configuration security
+### Investigation Lifecycle
 
-CORS is configured for the specified frontend origin (`CLIENT_ORIGIN`), permits session credentials and includes the CSRF request header. Use an explicit trusted origin. CORS is not a substitute for authentication, authorization or CSRF checks.
+Only the following investigation transitions are implemented:
 
-Observed Spring Security response headers include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and cache-control restrictions. The previous Helmet-specific header configuration is not a claim about the current application. A production content security policy, HTTPS/HSTS and other deployment-specific headers require separate verification.
+```text
+SUBMITTED → UNDER_REVIEW → RESOLVED
+```
 
-Errors distinguish invalid data (`400`), unauthenticated requests (`401`), denied access or invalid CSRF (`403`), unavailable records (`404`), state conflicts (`409`) and unexpected errors (`500`). API error handling is designed to avoid returning internal stack traces. General rate limiting, authentication throttling and a dedicated JSON request-size cap have not yet been established in this backend.
+Reports cannot be edited or deleted by their reporter after review begins.
 
-### Secrets and database configuration
+Final assessment outcomes must be valid and consistent with the requested investigation transition.
 
-- Keep real credentials in private, ignored environment configuration. `server/.env.example` contains placeholders only.
-- Never commit database passwords, analyst passwords, password hashes, session cookies, API tokens or real incident evidence.
-- Swagger's generated cURL output can reveal passwords and CSRF tokens even if form fields appear masked. Redact it before sharing screenshots or logs. Rotate any credentials that were exposed.
-- The current CI database credentials are disposable test fixtures. Never reuse them for application or production databases.
-- PostgreSQL is persistent, but current development configuration may use an administrative database account and Hibernate schema updates. Use least-privilege accounts, versioned migrations, backups and suitable access controls before production.
-- CI is configured with an isolated PostgreSQL database. Local context tests currently use the configured database; a dedicated local test database is recommended. Never point tests at production data.
-- Swagger is disabled by default and enabled explicitly for local demonstrations. Do not expose interactive documentation in a production environment without assessing its access requirements.
+The backend uses locking during report modifications to help enforce business rules when competing requests occur.
 
-## Security testing and evidence
+## 8. Input Validation
 
-The complete local backend suite passed on 15 December 2026 (25 tests, no failures or errors). This includes 12 DTO validation tests, four mocked service tests, eight MockMvc API security tests and one application context test. The following table distinguishes automated results from manually exercised functionality and pending verification.
+### Frontend Validation
 
-| Scenario | Expected | Evidence at this milestone |
-|---|---|---|
-| Public CSRF endpoint | 200 with token | Automated pass; manual pass |
-| Unauthenticated current-account request | 401 | Automated pass |
-| Login without CSRF | 403 | Automated pass |
-| Login with invalid CSRF | 403 | Automated pass |
-| Write using stale post-login token | 403 | Manual pass |
-| Valid reporter and analyst login | 200 | Manual pass |
-| Invalid registration | 400 | Automated pass; short-password manual test |
-| Reporter requests all reports | 403 | Automated pass |
-| Reporter attempts analyst review | 403 | Automated pass |
-| Analyst attempts to submit report | 403 | Automated pass |
-| Reporter retrieves own records | Allowed | Service and manual pass |
-| Second reporter accesses another user's report | 404 | Manual pass |
-| Second reporter deletes another user's report | 404 | Service and manual pass |
-| Reporter deletes resolved report | Conflict | Service test pass |
-| Unsafe URL and inconsistent financial details | 400 | DTO and manual pass |
-| Missing fields / invalid field lengths | 400 | DTO and manual pass |
-| Valid report CRUD | Successful | Manual pass |
-| Analyst starts and resolves investigation | Successful | Manual pass |
-| Logout invalidates session | Session rejected afterwards | Implemented; dedicated verification pending |
-| Invalid investigation transitions | Conflict | Implemented; dedicated verification pending |
-| Credential-pattern detection / rate limiting | Reject unsafe input / abuse | Not implemented in current backend |
+The React frontend uses React Hook Form and Zod for structured input validation.
 
-Automated service tests use simulated repositories; HTTP security tests use simulated roles and do not prove complete real-account authentication or end-to-end frontend operation. Current results are not an independent audit, penetration test or assurance of vulnerability-free software.
+The reporting wizard validates information at each step and again before final submission.
 
-Run tests from `server/` with PostgreSQL available and provisioning disabled:
+Frontend validation supports:
+
+- Required fields.
+- Field length restrictions.
+- Incident date validation.
+- Allowed report classifications.
+- Conditional financial information.
+- Consistent impact selections.
+- URL validation.
+- Warnings and pattern checks against submitting sensitive credentials.
+
+These controls improve usability but must not be treated as the backend security boundary.
+
+### Backend Validation
+
+Spring Boot applies Jakarta Bean Validation to incoming request DTOs.
+
+Server-side validation enforces:
+
+- Required fields.
+- Registration constraints.
+- Report title and description lengths.
+- Allowed classification values.
+- Incident date restrictions.
+- Valid URL structures.
+- Consistent financial and impact information.
+
+Suspicious URLs must use HTTP or HTTPS, contain a valid host and must not contain embedded user credentials.
+
+URL validation does not establish that a destination is trustworthy.
+
+The backend does not automatically fetch, visit or scan reported URLs.
+
+## 9. Handling Suspicious Content
+
+Reported suspicious URLs are displayed as plain, non-clickable text in the reporting review and investigation interfaces.
+
+Incident information is treated as untrusted data.
+
+Users should not:
+
+- Open suspicious URLs while preparing reports.
+- Submit passwords or PINs.
+- Submit OTPs or authentication codes.
+- Include payment credentials.
+- Provide unnecessary personal information.
+- Upload or share real victim evidence.
+
+Frontend credential-pattern detection is a limited safeguard and may not detect every sensitive value.
+
+Equivalent comprehensive server-side credential detection has not been implemented.
+
+Ngao must not be described as a data-loss-prevention system.
+
+## 10. Network and API Security
+
+### CORS
+
+The backend permits the explicitly configured frontend origin.
+
+The default development origin is:
+
+```text
+http://localhost:5173
+```
+
+The frontend origin can be configured through `CLIENT_ORIGIN`.
+
+Session credentials and the CSRF request header are supported.
+
+CORS is not a replacement for authentication, authorization or CSRF protection.
+
+### Security Headers
+
+Spring Security provides default response security headers.
+
+Observed controls during development include:
+
+- X-Content-Type-Options.
+- X-Frame-Options.
+- Cache-control restrictions.
+
+Authentication responses explicitly use no-store cache-control settings.
+
+Deployment-specific Content Security Policy, HTTPS and HSTS settings require separate verification before public hosting.
+
+### Error Handling
+
+The API uses structured error responses and distinguishes:
+
+| Status | Meaning |
+|---|---|
+| 400 | Invalid request |
+| 401 | Authentication required |
+| 403 | Access denied or invalid CSRF token |
+| 404 | Resource unavailable |
+| 409 | Business-rule or state conflict |
+| 500 | Unexpected server error |
+
+Internal exception details should not be disclosed to application users.
+
+## 11. Secrets and Database Configuration
+
+The application uses environment-based configuration for database credentials and other sensitive settings.
+
+Security practices include:
+
+- Keeping private `.env` files outside version control.
+- Using `.env.example` as a public configuration template.
+- Never committing passwords, password hashes or session cookies.
+- Avoiding disclosure of CSRF tokens.
+- Removing temporary analyst provisioning credentials.
+- Using fictional development and testing data.
+
+PostgreSQL provides persistent relational storage.
+
+The current development configuration uses Hibernate automatic schema management.
+
+Dedicated least-privilege database accounts, migration management and secure backup procedures are recommended before any production deployment.
+
+GitHub Actions uses disposable database configuration for backend CI.
+
+Local database-backed tests should use a dedicated test database where possible.
+
+## 12. Security Testing
+
+### Recorded Automated Testing Results
+
+| Test Area | Tests |
+|---|---:|
+| Backend request validation | 12 |
+| Backend service rules | 4 |
+| Backend API security | 8 |
+| Backend application context | 1 |
+| Frontend automated tests | 81 |
+| **Combined total** | **106** |
+
+All tests in the recorded development verification passed.
+
+### Security Verification Evidence
+
+| Scenario | Evidence |
+|---|---|
+| Public CSRF token retrieval | Automated and manual verification |
+| Unauthenticated account access | Automated verification |
+| Login without CSRF | Automated verification |
+| Login with invalid CSRF | Automated verification |
+| Invalid registration data | Automated verification |
+| Reporter access to analyst endpoints | Automated verification |
+| Reporter attempts analyst review | Automated verification |
+| Analyst attempts reporter-only submission | Automated verification |
+| Cross-user report access | Manual verification |
+| Cross-user report deletion | Service and manual verification |
+| Deletion of resolved report | Service verification |
+| Invalid URL structures | DTO and manual verification |
+| Inconsistent impact and financial information | DTO verification |
+| Protected React routes | Automated component verification |
+| CSRF-aware frontend API service | Automated utility verification |
+| Valid full-stack reporting workflow | Manual development verification |
+| Logout invalidation | Implemented; dedicated automated coverage remains limited |
+| Complete dashboard interaction testing | Not fully automated |
+
+Backend service tests use simulated repositories, and HTTP security tests include simulated authenticated roles.
+
+These results do not establish comprehensive security assurance.
+
+### Dependency Security
+
+Frontend dependencies are audited using npm audit.
+
+The last recorded clean dependency installation and audit on 16 December 2026 reported:
+
+```text
+found 0 vulnerabilities
+```
+
+This reflects the known vulnerabilities reported by the tool at that time.
+
+It does not prove that the application or its dependencies are vulnerability-free.
+
+A comprehensive backend dependency vulnerability audit has not been completed.
+
+### Run Frontend Checks
+
+From `client/`:
+
+```powershell
+npm run lint
+
+npm test
+
+npm run build
+
+npm audit
+```
+
+### Run Backend Checks
+
+From `server/`:
 
 ```powershell
 mvn clean verify
 ```
 
-GitHub Actions backend CI is configured but remote execution is not yet verified. Continuous deployment, automated vulnerability scanning and frontend integration testing are pending.
+PostgreSQL must be available, and analyst provisioning must remain disabled during testing.
 
-## Known limitations and production hardening
+## 13. Known Limitations
 
-Before processing real incident data, the following require implementation or review:
+Ngao is not intended to process real incident data in its current academic implementation.
 
-| Area | Required improvement |
+The following controls remain outside the present scope or require further verification:
+
+| Area | Future Improvement |
 |---|---|
-| Account security | Rate limiting, email verification, secure password recovery, privileged-account MFA and management |
-| Incident privacy | Credential detection, data minimisation, retention and deletion rules, access policies |
-| Investigation accountability | Audit logging, traceable review changes, appropriate evidence handling |
-| Database and sessions | Least privilege, migration management, secure backups, resilient session storage |
-| Network and deployment | HTTPS, secure cookies, production secrets management, appropriate response headers, monitoring |
-| Application assurance | Dependency scanning, automated integration and end-to-end tests, independent security review |
-| Future uploads | File validation, malware scanning, isolated storage and controlled retrieval before enabling attachments |
+| Authentication | Rate limiting and login throttling |
+| Account management | Email verification and password recovery |
+| Privileged access | Multi-factor authentication |
+| Incident privacy | Comprehensive server-side credential detection |
+| Accountability | Persistent security audit trails |
+| Database management | Versioned migrations and least-privilege configuration |
+| Session management | Resilient production session storage |
+| Deployment | HTTPS, production headers and monitoring |
+| Application assurance | Expanded automated security and end-to-end tests |
+| Evidence handling | Secure uploads, validation and malware scanning |
 
-No automatic threat intelligence, URL reputation verdicts or forensic determination is provided. An analyst's assessment is preliminary and should not be used as an official accusation or finding.
+Public deployment is not required for the academic submission.
 
-## Responsible testing and vulnerability reporting
+These limitations should be addressed before operating Ngao as a real incident reporting service.
 
-Perform security tests only against systems you own or have explicit permission to test, using fictional accounts and incident data. Do not publish sensitive test artefacts or exploit details in public issues.
+## 14. Responsible Testing
 
-Report suspected vulnerabilities privately to the repository maintainer. Include the affected component, a concise description, reproducible steps using dummy data and the observed impact. A dedicated security contact or private reporting channel should be established before a public production release. Do not send passwords, tokens, session cookies, actual victim data or password hashes.
+Security testing should be performed only against systems that the tester owns or has explicit permission to assess.
 
-## Disclaimer
+Use fictional accounts, reports, URLs and incident information.
 
-Ngao is a development-stage academic and portfolio project. Its security controls and tests demonstrate secure engineering concepts but do not establish production readiness. It is not a substitute for law enforcement, financial institutions, official cybercrime reporting or professional digital forensic investigation.
+Do not publish:
+
+- Real credentials.
+- Password hashes.
+- Session cookies.
+- CSRF tokens.
+- Personal financial information.
+- Real victim reports.
+- Sensitive database records.
+
+Swagger-generated requests and screenshots may expose authentication information and must be reviewed before sharing.
+
+## 15. Vulnerability Reporting
+
+Suspected vulnerabilities should be reported privately to the repository maintainer.
+
+A useful report should contain:
+
+- The affected application component.
+- A concise description of the issue.
+- Reproduction steps using fictional information.
+- The observed security impact.
+- Relevant non-sensitive error information.
+
+Do not include actual credentials, private session information or victim records.
+
+A formal vulnerability disclosure programme has not been established for this academic project.
+
+## 16. Disclaimer
+
+Ngao demonstrates secure software engineering concepts in an educational environment.
+
+Its implemented controls and automated tests do not establish production readiness, regulatory compliance or independent security certification.
+
+Ngao does not replace official cybercrime reporting services, law enforcement, financial institutions or professional digital forensic investigations.
+
+All assessments recorded through Ngao are preliminary educational classifications.
