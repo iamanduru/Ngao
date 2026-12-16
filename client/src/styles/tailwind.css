@@ -1,0 +1,83 @@
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+
+/* =========================================
+   NGAO DESIGN TOKENS
+========================================= */
+
+@theme inline {
+
+    /* Brand */
+
+    --color-brand: var(--primary);
+    --color-brand-dark: var(--primary-dark);
+    --color-brand-light: var(--primary-light);
+
+    --color-midnight: var(--navy);
+    --color-accent: var(--accent);
+
+
+    /* Surfaces */
+
+    --color-canvas: var(--background);
+    --color-panel: var(--surface);
+    --color-panel-muted: var(--surface-muted);
+    --color-panel-hover: var(--surface-hover);
+
+
+    /* Text */
+
+    --color-ink: var(--text);
+    --color-ink-strong: var(--text-strong);
+    --color-ink-muted: var(--muted);
+
+
+    /* Borders */
+
+    --color-line: var(--border);
+    --color-line-strong: var(--border-strong);
+
+
+    /* Semantic colours */
+
+    --color-success: var(--success);
+    --color-success-soft: var(--success-light);
+
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-light);
+
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-light);
+
+    --color-info: var(--info);
+    --color-info-soft: var(--info-light);
+
+
+    /* Typography */
+
+    --font-sans: var(--font-app);
+    --font-mono: var(--font-code);
+
+
+    /* Layout */
+
+    --container-app: var(--container-width);
+
+
+    /* Border radius */
+
+    --radius-control: var(--radius-sm);
+    --radius-card: var(--radius-md);
+    --radius-section: var(--radius-lg);
+
+
+    /* Elevation */
+
+    --shadow-control: var(--shadow-sm);
+    --shadow-card: var(--shadow-md);
+    --shadow-floating: var(--shadow-lg);
+
+}

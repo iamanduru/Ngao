@@ -1,25 +1,107 @@
-import { Route, Routes } from "react-router-dom";
+import {
+    lazy,
+    Suspense
+} from "react";
 
-import Navbar from "./components/layout/Navbar.jsx";
-import Footer from "./components/layout/Footer.jsx";
+import {
+    Route,
+    Routes
+} from "react-router-dom";
+
+import PublicLayout from "./components/layout/PublicLayout.jsx";
+
+import WorkspaceLayout from "./components/layout/WorkspaceLayout.jsx";
+
 import ProtectedRoute from "./components/auth/ProtectedRoute.jsx";
 
-import Home from "./pages/Home.jsx";
-import About from "./pages/About.jsx";
-import Contact from "./pages/Contact.jsx";
-import ReportScam from "./pages/ReportScam.jsx";
-import UserLogin from "./pages/UserLogin.jsx";
-import UserRegister from "./pages/UserRegister.jsx";
-import UserDashboard from "./pages/UserDashboard.jsx";
-import AnalystLogin from "./pages/AnalystLogin.jsx";
-import AnalystDashboard from "./pages/AnalystDashboard.jsx";
-import NotFound from "./pages/NotFound.jsx";
+import PageLoader from "./components/ui/PageLoader.jsx";
 
+
+/* =========================================
+   EAGERLY LOADED HOMEPAGE
+========================================= */
+
+import Home from "./pages/Home.jsx";
+
+
+/* =========================================
+   LAZY-LOADED PUBLIC PAGES
+========================================= */
+
+const About = lazy(() =>
+    import("./pages/About.jsx")
+);
+
+const Contact = lazy(() =>
+    import("./pages/Contact.jsx")
+);
+
+const NotFound = lazy(() =>
+    import("./pages/NotFound.jsx")
+);
+
+
+/* =========================================
+   LAZY-LOADED AUTHENTICATION PAGES
+========================================= */
+
+const UserLogin = lazy(() =>
+    import("./pages/UserLogin.jsx")
+);
+
+const UserRegister = lazy(() =>
+    import("./pages/UserRegister.jsx")
+);
+
+const AnalystLogin = lazy(() =>
+    import("./pages/AnalystLogin.jsx")
+);
+
+
+/* =========================================
+   LAZY-LOADED WORKSPACE PAGES
+========================================= */
+
+const ReportScam = lazy(() =>
+    import("./pages/ReportScam.jsx")
+);
+
+const UserDashboard = lazy(() =>
+    import("./pages/UserDashboard.jsx")
+);
+
+const AnalystDashboard = lazy(() =>
+    import("./pages/AnalystDashboard.jsx")
+);
+
+
+/* =========================================
+   ROUTE LOADING BOUNDARY
+========================================= */
+
+function LazyPage({
+    children,
+    message = "Loading page..."
+}) {
+
+    return (
+        <Suspense
+            fallback={<PageLoader message={message} />}
+        >
+            {children}
+        </Suspense>
+    );
+
+}
+
+
+/* =========================================
+   APPLICATION ROUTES
+========================================= */
 
 function App() {
 
     return (
-
         <>
 
             {/* ACCESSIBILITY */}
@@ -32,21 +114,14 @@ function App() {
             </a>
 
 
-            {/* NAVIGATION */}
-
-            <Navbar />
+            <Routes>
 
 
-            {/* APPLICATION ROUTES */}
+                {/* =================================
+                    PUBLIC WEBSITE
+                ================================= */}
 
-            <div
-                id="main-content"
-                tabIndex="-1"
-            >
-
-                <Routes>
-
-                    {/* PUBLIC ROUTES */}
+                <Route element={<PublicLayout />}>
 
                     <Route
                         path="/"
@@ -55,12 +130,20 @@ function App() {
 
                     <Route
                         path="/about"
-                        element={<About />}
+                        element={
+                            <LazyPage message="Loading About Ngao...">
+                                <About />
+                            </LazyPage>
+                        }
                     />
 
                     <Route
                         path="/contact"
-                        element={<Contact />}
+                        element={
+                            <LazyPage message="Loading the Help Centre...">
+                                <Contact />
+                            </LazyPage>
+                        }
                     />
 
 
@@ -68,46 +151,19 @@ function App() {
 
                     <Route
                         path="/login"
-                        element={<UserLogin />}
-                    />
-
-                    <Route
-                        path="/register"
-                        element={<UserRegister />}
-                    />
-
-
-                    {/* REPORTER PROTECTED ROUTES */}
-
-                    <Route
-                        path="/report"
                         element={
-
-                            <ProtectedRoute
-                                allowedRoles={["REPORTER"]}
-                                redirectTo="/login"
-                            >
-
-                                <ReportScam />
-
-                            </ProtectedRoute>
-
+                            <LazyPage message="Loading sign in...">
+                                <UserLogin />
+                            </LazyPage>
                         }
                     />
 
                     <Route
-                        path="/dashboard"
+                        path="/register"
                         element={
-
-                            <ProtectedRoute
-                                allowedRoles={["REPORTER"]}
-                                redirectTo="/login"
-                            >
-
-                                <UserDashboard />
-
-                            </ProtectedRoute>
-
+                            <LazyPage message="Loading registration...">
+                                <UserRegister />
+                            </LazyPage>
                         }
                     />
 
@@ -116,25 +172,10 @@ function App() {
 
                     <Route
                         path="/analyst/login"
-                        element={<AnalystLogin />}
-                    />
-
-
-                    {/* ANALYST PROTECTED ROUTES */}
-
-                    <Route
-                        path="/analyst/dashboard"
                         element={
-
-                            <ProtectedRoute
-                                allowedRoles={["ANALYST"]}
-                                redirectTo="/analyst/login"
-                            >
-
-                                <AnalystDashboard />
-
-                            </ProtectedRoute>
-
+                            <LazyPage message="Loading analyst access...">
+                                <AnalystLogin />
+                            </LazyPage>
                         }
                     />
 
@@ -143,23 +184,83 @@ function App() {
 
                     <Route
                         path="*"
-                        element={<NotFound />}
+                        element={
+                            <LazyPage>
+                                <NotFound />
+                            </LazyPage>
+                        }
                     />
 
-                </Routes>
-
-            </div>
+                </Route>
 
 
-            {/* FOOTER */}
+                {/* =================================
+                    REPORTER WORKSPACE
+                ================================= */}
 
-            <Footer />
+                <Route
+                    element={
+                        <ProtectedRoute
+                            allowedRoles={["REPORTER"]}
+                            redirectTo="/login"
+                        >
+                            <WorkspaceLayout />
+                        </ProtectedRoute>
+                    }
+                >
+
+                    <Route
+                        path="/dashboard"
+                        element={
+                            <LazyPage message="Loading your workspace...">
+                                <UserDashboard />
+                            </LazyPage>
+                        }
+                    />
+
+                    <Route
+                        path="/report"
+                        element={
+                            <LazyPage message="Loading the reporting form...">
+                                <ReportScam />
+                            </LazyPage>
+                        }
+                    />
+
+                </Route>
+
+
+                {/* =================================
+                    ANALYST WORKSPACE
+                ================================= */}
+
+                <Route
+                    element={
+                        <ProtectedRoute
+                            allowedRoles={["ANALYST"]}
+                            redirectTo="/analyst/login"
+                        >
+                            <WorkspaceLayout />
+                        </ProtectedRoute>
+                    }
+                >
+
+                    <Route
+                        path="/analyst/dashboard"
+                        element={
+                            <LazyPage message="Loading the investigation workspace...">
+                                <AnalystDashboard />
+                            </LazyPage>
+                        }
+                    />
+
+                </Route>
+
+            </Routes>
 
         </>
-
     );
 
 }
-
 
 export default App;
